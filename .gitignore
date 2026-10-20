@@ -1,0 +1,22 @@
+/target/
+*.class
+*.log
+
+# Configuracoes locais e credenciais
+.env
+.env.*
+!.env.example
+/src/main/resources/application.properties
+/src/main/resources/application-local.properties
+
+# Arquivos locais das IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

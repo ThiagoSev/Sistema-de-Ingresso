@@ -1,0 +1,9 @@
+# Modelo para a futura configuracao de acesso ao PostgreSQL.
+# Este arquivo nao e carregado automaticamente pela aplicacao.
+# Ao implementar DatabaseConfig, priorizar DB_URL, DB_USER e DB_PASSWORD
+# fornecidos como variaveis de ambiente ao processo do Tomcat.
+# Se houver leitura de arquivo local, copiar para application.properties
+# (ignorado pelo Git) e nunca versionar credenciais reais.
+db.url=jdbc:postgresql://localhost:5432/sistema_ingressos
+db.user=SEU_USUARIO
+db.password=SUA_SENHA
