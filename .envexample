@@ -1,0 +1,8 @@
+# Copie este arquivo para .env e preencha suas credenciais locais.
+# Nunca coloque o .env em src/main/resources ou src/main/webapp.
+# Variaveis de ambiente do processo tem prioridade sobre estes valores.
+DB_URL=jdbc:postgresql://localhost:5432/sistema_ingressos
+DB_USER=
+DB_PASSWORD=
+# Use aspas se a senha contiver # ou espacos, por exemplo:
+# DB_PASSWORD="senha com # e espacos"

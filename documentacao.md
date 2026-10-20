@@ -5,6 +5,8 @@
 O sistema terá autenticação, catálogo de eventos, calendário do usuário e carrinho.
 Esta entrega prepara a estrutura para o trabalho em equipe e cria somente as
 classes relacionadas ao carrinho, sem atributos, métodos de negócio ou rotas.
+A infraestrutura agora inclui `DatabaseConfig`, uma fábrica JDBC com leitura de
+credenciais do ambiente ou de um arquivo `.env` externo ao WAR.
 
 As JSPs de carrinho, login, cabeçalho e rodapé são arquivos reservados: ainda não
 contêm interface funcional. Login, eventos, calendário, persistência e finalização
@@ -19,8 +21,10 @@ de compra serão implementados posteriormente pelos respectivos responsáveis.
 | Tomcat | Linha 10.1.x, executada com JDK 17 ou superior neste projeto |
 | Servlet | Jakarta Servlet 6.0, fornecido pelo Tomcat |
 | Views | JSP, processadas pelo Tomcat |
-| Banco | PostgreSQL, acessado futuramente via JDBC |
+| Banco | PostgreSQL, com fábrica de conexões JDBC disponível |
 | Driver JDBC | pgJDBC 42.7.14, incluído no WAR pelo Maven |
+| Configuração local | dotenv-java 3.2.0, com prioridade para variáveis de ambiente |
+| Testes | JUnit Jupiter 5.11.4 e Maven Surefire |
 | Codificação | UTF-8 para fontes, requisições e respostas |
 
 Usar imports `jakarta.servlet.*`, compatíveis com o Tomcat escolhido. Não misturar
@@ -28,8 +32,9 @@ com exemplos antigos que utilizam `javax.servlet.*`. A dependência Servlet tem
 escopo `provided`: participa da compilação, mas não é incluída no WAR porque o
 Tomcat já a fornece. O driver PostgreSQL tem escopo `runtime`.
 
-O Tomcat não está embutido na aplicação. Não há servidor Spring Boot, conexão com
-o banco ou carregamento automático de configurações nesta etapa.
+O Tomcat não está embutido na aplicação. Não há servidor Spring Boot. As
+configurações são carregadas quando `DatabaseConfig.getConnection()` é chamado;
+nenhuma conexão é aberta automaticamente ao iniciar a aplicação.
 
 ## 3. Estrutura de pastas
 
@@ -39,6 +44,8 @@ sistemaIngressos/
 ├── README.md
 ├── documentacao.md
 ├── .gitignore
+├── .envexample                       # Modelo versionado, sem credenciais reais
+├── .env                              # Credenciais locais, ignoradas pelo Git
 ├── banco.sql                         # Esboço existente, preservado
 ├── database/
 │   ├── migrations/                    # Alterações versionadas do esquema
@@ -46,7 +53,8 @@ sistemaIngressos/
 └── src/
     ├── main/
     │   ├── java/br/com/ingressos/
-    │   │   ├── config/                # Configuração futura do banco
+    │   │   ├── config/
+    │   │   │   └── DatabaseConfig.java # Leitura do .env e abertura de conexões
     │   │   ├── controller/
     │   │   │   └── CarrinhoServlet.java
     │   │   ├── dao/                   # Acesso futuro ao PostgreSQL
@@ -56,8 +64,7 @@ sistemaIngressos/
     │   │   │   └── ItemCarrinho.java
     │   │   └── service/
     │   │       └── CarrinhoService.java
-    │   ├── resources/
-    │   │   └── application.properties.example
+    │   ├── resources/                 # Recursos de classpath, sem credenciais
     │   └── webapp/
     │       ├── assets/
     │       │   ├── css/
@@ -72,7 +79,10 @@ sistemaIngressos/
     │                   ├── header.jsp
     │                   └── footer.jsp
     └── test/
-        ├── java/br/com/ingressos/service/
+        ├── java/br/com/ingressos/
+        │   ├── config/
+        │   │   └── DatabaseConfigTest.java
+        │   └── service/
         └── resources/
 ```
 
@@ -89,9 +99,9 @@ nesta base é `login.jsp`, conforme combinado.
 | `service` | Regras de negócio, validações e coordenação de operações. |
 | `model` | Objetos de domínio, sem dependência das JSPs. |
 | `dao` | SQL, parâmetros JDBC e conversão dos resultados em objetos Java. |
-| `config` | Leitura futura da configuração e criação/obtenção de conexões. |
+| `config` | Leitura do ambiente/.env e criação de conexões JDBC independentes. |
 | `filter` | Interceptar requisições, por exemplo para exigir autenticação. |
-| `resources` | Recursos de classpath e modelos de configuração. |
+| `resources` | Recursos de classpath; nunca colocar o .env nesta pasta. |
 | `WEB-INF/views` | Apresentação com JSP, sem SQL ou regras de negócio. |
 | `assets` | CSS, JavaScript e imagens acessíveis pelo navegador. |
 | `database` | Scripts SQL mantidos pela equipe; sem execução automática. |
@@ -125,20 +135,120 @@ de `WEB-INF` não são acessíveis diretamente pelo navegador. Ao implementar um
 feature, sua Servlet deverá encaminhar a requisição para a JSP correspondente.
 
 Não existe Maven Wrapper nesta base. O comando depende do Maven instalado ou
-disponibilizado pela IDE. Ainda não há testes automatizados nem biblioteca de
-testes; adicioná-los quando houver comportamento a validar.
+disponibilizado pela IDE. Para executar os testes de configuração, usar `mvn test`;
+`mvn clean package` também executa os testes antes de gerar o WAR. Os testes
+automatizados não exigem um servidor PostgreSQL nem usam as credenciais locais.
 
-### Configuração futura do PostgreSQL
+### Configuração do PostgreSQL e do .env
 
-O driver está declarado, mas nenhuma conexão é aberta. O arquivo
-`application.properties.example` é apenas um modelo, sem leitura automática.
+1. Criar o banco `sistema_ingressos` no PostgreSQL e um usuário com as permissões
+   necessárias. A fábrica apenas conecta; não cria banco, usuário ou tabelas.
+2. Um `.env` local foi criado com usuário e senha vazios. Preencher os valores
+   reais somente nesse arquivo. Em um novo clone, criar o arquivo a partir do
+   modelo versionado (o nome do modelo é exatamente `.envexample`):
 
-Ao implementar `DatabaseConfig`, combinar com a equipe o uso de `DB_URL`,
-`DB_USER` e `DB_PASSWORD` como variáveis de ambiente do processo do Tomcat.
-Exemplo de URL: `jdbc:postgresql://localhost:5432/sistema_ingressos`.
-Se optarem por arquivo local, implementar a leitura de `application.properties`
-e copiar o modelo para esse nome; o arquivo real está ignorado pelo Git.
-Não versionar senhas. O banco e as tabelas devem ser criados separadamente.
+   ```powershell
+   Copy-Item -LiteralPath .envexample -Destination .env
+   ```
+
+   Executar a cópia apenas se o `.env` ainda não existir, evitando sobrescrever
+   uma configuração local já preenchida.
+3. Ajustar as três chaves obrigatórias:
+
+   ```dotenv
+   DB_URL=jdbc:postgresql://localhost:5432/sistema_ingressos
+   DB_USER=seu_usuario
+   DB_PASSWORD="sua_senha"
+   ```
+
+   Substituir os exemplos pelos dados locais. Para senhas com `#` ou espaços,
+   manter as aspas. A senha não é aparada pelo código; espaços dentro das aspas
+   fazem parte dela. Não usar interpolação como `${OUTRA_VARIAVEL}`: informar os
+   valores completos. Usuário e senha devem ficar nas chaves próprias, fora da URL.
+4. Definir como o Tomcat encontrará o arquivo. A ordem de escolha é:
+   propriedade JVM `app.env.file` → variável de ambiente `APP_ENV_FILE` → `.env`
+   no diretório de execução do processo. O caminho pode ser passado explicitamente
+   para `getConnection(Path)` e, nesse caso, substitui essa escolha.
+
+   Para iniciar um Tomcat pelo PowerShell, por exemplo:
+
+   ```powershell
+   $env:APP_ENV_FILE = 'C:\Users\sever\Documents\codigos\sistemaIngressos\.env'
+   & 'C:\Program Files\Apache Software Foundation\Tomcat 10.1\bin\catalina.bat' run
+   ```
+
+   Ajustar os caminhos à máquina de cada integrante. Na IDE, adicionar
+   `APP_ENV_FILE` ao ambiente da configuração de execução do servidor ou usar
+   a opção JVM (preservando as aspas se o caminho contiver espaços):
+
+   ```text
+   -Dapp.env.file="C:/caminho/do/projeto/.env"
+   ```
+
+   Para um Tomcat executado como serviço do Windows, configurar o ambiente ou as
+   opções Java do próprio serviço e reiniciá-lo; uma variável definida apenas no
+   terminal não altera o ambiente de um serviço já em execução.
+
+Para as credenciais, `DB_URL`, `DB_USER` e `DB_PASSWORD` definidos no ambiente do
+processo têm prioridade sobre os valores do `.env`, individualmente. O arquivo
+pode estar ausente se as três chaves forem fornecidas pelo ambiente. Uma variável
+de ambiente vazia também tem prioridade e provoca erro de validação; nesse caso,
+corrigir/remover a variável no ambiente que inicia o Tomcat.
+
+O `.env` deve ficar fora de `src/main/resources` e `src/main/webapp`, para não ser
+incluído no WAR. Ele está ignorado pelo Git; `.envexample` deve ser versionado.
+Não colocar senhas reais no modelo. O modelo antigo `application.properties.example`
+foi substituído pelo `.envexample`; a classe não lê arquivos `.properties`.
+
+### Como obter e fechar conexões
+
+Os DAOs poderão usar:
+
+```java
+import br.com.ingressos.config.DatabaseConfig;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
+// Dentro de um método do DAO que declara throws SQLException:
+try (Connection connection = DatabaseConfig.getConnection();
+     PreparedStatement statement = connection.prepareStatement("SELECT 1");
+     ResultSet result = statement.executeQuery()) {
+    if (result.next()) {
+        int valor = result.getInt(1);
+        // Usar o resultado sem registrar credenciais ou dados sensíveis.
+    }
+}
+```
+
+Para indicar o arquivo diretamente, usar
+`DatabaseConfig.getConnection(Path.of("C:/caminho/do/projeto/.env"))`, importando
+`java.nio.file.Path`. Cada chamada abre uma conexão independente via
+`DriverManager`; o pgJDBC é descoberto pelo mecanismo JDBC no classpath. Não há
+conexão global compartilhada, pool ou método de fechamento separado: fechar a
+`Connection` com `try-with-resources`, assim como statements e resultados.
+
+Chaves ausentes/vazias, URL sem o prefixo `jdbc:postgresql:` e arquivo malformado
+causam `IllegalStateException` antes da tentativa de conexão. Erros de leitura
+do dotenv são apresentados sem reproduzir linhas do arquivo. Falhas JDBC,
+incluindo autenticação e indisponibilidade, propagam `SQLException`; a fábrica
+nunca retorna `null` para indicar falha. O timeout de estabelecimento é de dez
+segundos, não um limite de duração das consultas. Evitar sobrescrevê-lo na URL,
+pois parâmetros da URL têm prioridade sobre as propriedades do driver.
+
+Na camada web, tratar falhas com uma mensagem apropriada ao usuário e registrar
+o diagnóstico no servidor, sem imprimir o `.env` ou a senha. Para operações com
+vários DAOs em uma única transação, o serviço deverá coordenar uma mesma conexão,
+com `commit`/`rollback`, em vez de abrir uma por DAO.
+
+Os testes cobrem validação de credenciais, preservação da senha, leitura de um
+arquivo explícito, arquivo ausente e proteção das mensagens de erro. A conexão
+real depende de PostgreSQL disponível e das credenciais preenchidas; o exemplo
+`SELECT 1` acima pode ser usado na verificação local, sem criar uma rota pública
+de diagnóstico.
+
+### Estado do esquema SQL
 
 O `banco.sql` existente foi preservado na raiz como referência. Ele ainda não é
 uma migração pronta: `tipoIngresso` referencia `evento` antes de sua criação.
@@ -202,8 +312,9 @@ login, como será associado ao usuário e o que acontece com ele no logout.
 
 ## 7. Continuação das outras funcionalidades
 
-Os nomes abaixo são sugestões; esses arquivos ainda
-não foram criados.
+Os nomes abaixo orientam o trabalho dos outros integrantes. A infraestrutura
+`DatabaseConfig` já está disponível; as classes das outras features ainda não
+foram criadas.
 
 | Funcionalidade | Classes sugeridas | View/integração futura |
 | --- | --- | --- |
@@ -211,7 +322,7 @@ não foram criados.
 | Catálogo | `Evento`, `TipoIngresso`, DAOs e serviços correspondentes, `EventoServlet` | Criar `eventos.jsp` e `evento-detalhes.jsp`; disponibilizar consulta de preço/estoque para o carrinho. |
 | Calendário | `CalendarioServlet` e serviço de consulta dos eventos do usuário | Criar `calendario.jsp`; definir se mostra compras, favoritos ou outra relação. |
 | Pedidos/compra | Modelos, DAOs e serviços de pedido, pagamento e ingresso | Integrar ao carrinho e à autenticação após definir o fluxo de compra. |
-| Infraestrutura | `DatabaseConfig` e conexões JDBC | Definir configuração, migrações e tratamento de falhas de acesso ao banco. |
+| Infraestrutura | `DatabaseConfig` já implementada | Usar a fábrica nos DAOs; definir migrações e tratamento de falhas nas camadas superiores. |
 
 Para cada feature, seguir a sequência: acordar dados e rotas → criar modelos →
 implementar DAO quando necessário → implementar regras no serviço → mapear
@@ -227,9 +338,26 @@ evitar duplicar o mesmo mapeamento no `web.xml`. O descritor atual define soment
 nome e codificação. Cada integrante deve limitar suas alterações à feature sob
 sua responsabilidade e combinar mudanças compartilhadas no POM e no banco.
 
-## 8. Referências técnicas
+## 8. Sugestões de melhoria
+
+- Adotar um pool de conexões/DataSource (por exemplo, JNDI do Tomcat) quando houver
+  requisições concorrentes frequentes, evitando abrir uma conexão física por operação.
+- Criar um usuário PostgreSQL específico da aplicação com permissões limitadas,
+  em vez de utilizar o superusuário no dia a dia.
+- Em implantação, fornecer credenciais pelo ambiente/gerenciador de segredos e
+  configurar TLS com validação de certificado conforme o servidor PostgreSQL.
+- Automatizar as migrações após revisar o `banco.sql`, para que toda a equipe
+  mantenha o mesmo esquema e consiga reproduzir o ambiente.
+- Adicionar um teste de integração com PostgreSQL de teste separado, verificando
+  `SELECT 1`, autenticação, fechamento de conexões e comportamento transacional.
+
+Essas melhorias estão anotadas para evolução; não foram adicionadas nesta etapa.
+
+## 9. Referências técnicas
 
 - [Tomcat 10.1: compatibilidade com Java e Jakarta](https://tomcat.apache.org/migration-10.1.html)
 - [Driver JDBC do PostgreSQL](https://jdbc.postgresql.org/download/)
 - [Maven WAR Plugin](https://maven.apache.org/plugins/maven-war-plugin/)
 - [Maven Compiler Plugin](https://maven.apache.org/plugins/maven-compiler-plugin/)
+- [dotenv-java: leitura do .env e prioridade do ambiente](https://github.com/cdimascio/dotenv-java)
+- [pgJDBC: inicialização, conexão e parâmetros](https://jdbc.postgresql.org/documentation/use/)
