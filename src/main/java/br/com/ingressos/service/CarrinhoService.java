@@ -80,6 +80,48 @@ public class CarrinhoService {
         return contexto.executar(usuarioId, List.of(), (connection, tipos) -> reservas.consultar(connection, usuarioId));
     }
 
+    /** Quantidade absoluta; repetir esta operação não soma ingressos. */
+    public Carrinho alterarQuantidade(long usuarioId, long reservaId, int quantidade) throws SQLException {
+        validarQuantidade(quantidade);
+        RegraNegocioException.exigir(reservaId > 0, "Reserva inválida.");
+        return contexto.executar(usuarioId, List.of(), (connection, tipos) -> {
+            var reserva = reservas.porId(connection, usuarioId, reservaId);
+            validarEditavel(reserva, estoque.agora(connection));
+            var tipo = tipos.get(reserva.tipoId());
+            validarEvento(tipo, estoque.agora(connection));
+            int acrescimo = quantidade - reserva.quantidade();
+            if (acrescimo > 0 && estoque.disponivel(connection, tipo) < acrescimo) {
+                throw RegraNegocioException.conflito("ESTOQUE_INSUFICIENTE", "Não há ingressos suficientes disponíveis.");
+            }
+            Sql.atualizar(connection, "UPDATE reserva SET quantidade = ? WHERE id = ?", quantidade, reservaId);
+            return reservas.consultar(connection, usuarioId);
+        });
+    }
+
+    public Carrinho remover(long usuarioId, long reservaId) throws SQLException {
+        RegraNegocioException.exigir(reservaId > 0, "Reserva inválida.");
+        return contexto.executar(usuarioId, List.of(), (connection, tipos) -> {
+            var reserva = reservas.porId(connection, usuarioId, reservaId);
+            if (reserva == null) throw new RegraNegocioException(404, "RESERVA_NAO_ENCONTRADA", "Reserva não encontrada.");
+            if (reserva.vinculada()) {
+                throw RegraNegocioException.conflito("RESERVA_EM_PEDIDO", "Cancele o pedido para liberar esta reserva.");
+            }
+            // Remoção repetida ou de uma reserva já vencida não altera o estoque novamente.
+            Sql.atualizar(connection, "UPDATE reserva SET status = 4 WHERE id = ? AND status = 1", reservaId);
+            return reservas.consultar(connection, usuarioId);
+        });
+    }
+
+    private void validarEditavel(ReservaDAO.Reserva reserva, Instant agora) {
+        if (reserva == null) throw new RegraNegocioException(404, "RESERVA_NAO_ENCONTRADA", "Reserva não encontrada.");
+        if (reserva.status() != 1 || !reserva.expiraEm().isAfter(agora)) {
+            throw RegraNegocioException.conflito("RESERVA_EXPIRADA", "Esta reserva não está mais ativa.");
+        }
+        if (reserva.vinculada()) {
+            throw RegraNegocioException.conflito("RESERVA_EM_PEDIDO", "Esta reserva pertence a um pedido pendente.");
+        }
+    }
+
     static void validarQuantidade(int quantidade) {
         RegraNegocioException.exigir(quantidade > 0 && quantidade <= LIMITE_POR_TIPO,
                 "A quantidade por tipo deve estar entre 1 e " + LIMITE_POR_TIPO + ".");

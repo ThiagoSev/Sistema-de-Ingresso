@@ -3,6 +3,7 @@ package br.com.ingressos.integration;
 import br.com.ingressos.model.ResultadoAdicionarCarrinho;
 import br.com.ingressos.service.CarrinhoService;
 import br.com.ingressos.service.RegraNegocioException;
+import br.com.ingressos.service.ExpiracaoService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -97,5 +98,46 @@ class CarrinhoIntegracaoTest extends BancoIntegracao {
                 () -> servico().adicionarAoCarrinho(1, 2, 0, UUID.randomUUID())).getStatusHttp());
         assertEquals(404, assertThrows(RegraNegocioException.class,
                 () -> servico().adicionarAoCarrinho(1, 999, 1, UUID.randomUUID())).getStatusHttp());
+    }
+
+    @Test
+    void removerLiberaEstoqueERecusaReservaDeOutroUsuario() throws Exception {
+        var item = servico().adicionarAoCarrinho(1, 1, 1, UUID.randomUUID());
+        assertEquals(404, assertThrows(RegraNegocioException.class,
+                () -> servico().remover(2, item.reservaId())).getStatusHttp());
+        servico().remover(1, item.reservaId());
+        servico().remover(1, item.reservaId());
+        assertDoesNotThrow(() -> servico().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID()));
+        assertEquals(1, numero("SELECT SUM(quantidade) FROM reserva WHERE status = 1"));
+    }
+
+    @Test
+    void alteracaoUsaQuantidadeAbsolutaEPreservaPrazo() throws Exception {
+        var item = servico().adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
+        var alterado = servico().alterarQuantidade(1, item.reservaId(), 4);
+        assertEquals(new BigDecimal("50.00"), alterado.total());
+        assertEquals(item.expiraEm(), alterado.itens().get(0).expiraEm());
+        assertEquals(4, servico().alterarQuantidade(1, item.reservaId(), 4).itens().get(0).quantidade());
+        assertEquals(404, assertThrows(RegraNegocioException.class,
+                () -> servico().alterarQuantidade(2, item.reservaId(), 1)).getStatusHttp());
+    }
+
+    @Test
+    void reservaVencidaNaoBloqueiaEstoqueMesmoSemRotinaPeriodica() throws Exception {
+        servico().adicionarAoCarrinho(1, 1, 1, UUID.randomUUID());
+        executar("UPDATE reserva SET data_hora_criacao = clock_timestamp() - INTERVAL '20 minutes', "
+                + "data_hora_expiracao = clock_timestamp() - INTERVAL '5 minutes'");
+        assertDoesNotThrow(() -> servico().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID()));
+        assertEquals(1, new ExpiracaoService(this::abrir).executarLote());
+        assertEquals(1, numero("SELECT COUNT(*) FROM reserva WHERE status = 3"));
+        assertTrue(servico().consultar(1).itens().isEmpty());
+    }
+
+    @Test
+    void aumentoSemEstoquePreservaQuantidadeAnterior() throws Exception {
+        var item = servico().adicionarAoCarrinho(1, 1, 1, UUID.randomUUID());
+        assertEquals("ESTOQUE_INSUFICIENTE", assertThrows(RegraNegocioException.class,
+                () -> servico().alterarQuantidade(1, item.reservaId(), 2)).getCodigo());
+        assertEquals(1, servico().consultar(1).itens().get(0).quantidade());
     }
 }
