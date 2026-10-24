@@ -1,0 +1,101 @@
+package br.com.ingressos.integration;
+
+import br.com.ingressos.model.ResultadoAdicionarCarrinho;
+import br.com.ingressos.service.CarrinhoService;
+import br.com.ingressos.service.RegraNegocioException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@EnabledIfEnvironmentVariable(named = "TEST_DB_URL", matches = ".+")
+class CarrinhoIntegracaoTest extends BancoIntegracao {
+    private CarrinhoService servico() { return new CarrinhoService(this::abrir, Duration.ofMinutes(15)); }
+
+    @Test
+    void somenteUmaCompraConsegueReservarUltimoIngresso() throws Exception {
+        var executor = Executors.newFixedThreadPool(2);
+        var largada = new CountDownLatch(1);
+        try {
+            var a = executor.submit(() -> tentarReservar(1, largada));
+            var b = executor.submit(() -> tentarReservar(2, largada));
+            largada.countDown();
+            assertEquals(1, a.get(15, TimeUnit.SECONDS) + b.get(15, TimeUnit.SECONDS));
+            assertEquals(1, numero("SELECT SUM(quantidade) FROM reserva WHERE status = 1"));
+        } finally { executor.shutdownNow(); }
+    }
+
+    private int tentarReservar(long usuario, CountDownLatch largada) throws Exception {
+        largada.await();
+        try {
+            servico().adicionarAoCarrinho(usuario, 1, 1, UUID.randomUUID());
+            return 1;
+        } catch (RegraNegocioException exception) {
+            assertEquals("ESTOQUE_INSUFICIENTE", exception.getCodigo());
+            return 0;
+        }
+    }
+
+    @Test
+    void repeticaoConcorrenteRetornaMesmaRespostaSemSomarQuantidade() throws Exception {
+        UUID chave = UUID.randomUUID();
+        var executor = Executors.newFixedThreadPool(2);
+        var largada = new CountDownLatch(1);
+        try {
+            var a = executor.submit(() -> { largada.await(); return servico().adicionarAoCarrinho(1, 2, 2, chave); });
+            var b = executor.submit(() -> { largada.await(); return servico().adicionarAoCarrinho(1, 2, 2, chave); });
+            largada.countDown();
+            assertEquals(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
+            assertEquals(2, numero("SELECT SUM(quantidade) FROM reserva"));
+            assertEquals(1, numero("SELECT COUNT(*) FROM operacao_idempotente"));
+        } finally { executor.shutdownNow(); }
+    }
+
+    @Test
+    void adicionaNovamenteSemRenovarPrazoECalculaTotalNoServidor() throws Exception {
+        ResultadoAdicionarCarrinho a = servico().adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
+        ResultadoAdicionarCarrinho b = servico().adicionarAoCarrinho(1, 2, 1, UUID.randomUUID());
+        assertEquals(a.reservaId(), b.reservaId());
+        assertEquals(a.expiraEm(), b.expiraEm());
+        assertEquals(3, b.quantidadeReservada());
+        assertEquals(new BigDecimal("37.50"), b.totalCarrinho());
+        assertTrue(servico().consultar(2).itens().isEmpty());
+    }
+
+    @Test
+    void recusaMesmaChaveComOutroPayload() throws Exception {
+        UUID chave = UUID.randomUUID();
+        servico().adicionarAoCarrinho(1, 2, 1, chave);
+        var error = assertThrows(RegraNegocioException.class,
+                () -> servico().adicionarAoCarrinho(1, 2, 2, chave));
+        assertEquals("CHAVE_REUTILIZADA", error.getCodigo());
+        assertEquals(1, numero("SELECT SUM(quantidade) FROM reserva"));
+    }
+
+    @Test
+    void estoqueInsuficienteFazRollbackSemGuardarSucesso() {
+        assertThrows(RegraNegocioException.class, () -> servico().adicionarAoCarrinho(1, 1, 2, UUID.randomUUID()));
+        assertDoesNotThrow(() -> {
+            assertEquals(0, numero("SELECT COUNT(*) FROM reserva"));
+            assertEquals(0, numero("SELECT COUNT(*) FROM operacao_idempotente"));
+        });
+    }
+
+    @Test
+    void rejeitaEventoCanceladoQuantidadeInvalidaETipoInexistente() throws Exception {
+        executar("UPDATE evento SET status = 3");
+        assertEquals("EVENTO_INDISPONIVEL", assertThrows(RegraNegocioException.class,
+                () -> servico().adicionarAoCarrinho(1, 2, 1, UUID.randomUUID())).getCodigo());
+        assertEquals(400, assertThrows(RegraNegocioException.class,
+                () -> servico().adicionarAoCarrinho(1, 2, 0, UUID.randomUUID())).getStatusHttp());
+        assertEquals(404, assertThrows(RegraNegocioException.class,
+                () -> servico().adicionarAoCarrinho(1, 999, 1, UUID.randomUUID())).getStatusHttp());
+    }
+}

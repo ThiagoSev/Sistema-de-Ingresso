@@ -1,0 +1,64 @@
+package br.com.ingressos.dao;
+
+import br.com.ingressos.model.Carrinho;
+import br.com.ingressos.model.ItemCarrinho;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+public class ReservaDAO {
+    public record Reserva(long id, long tipoId, int quantidade, boolean vinculada) { }
+
+    public List<Long> tiposAtivos(Connection connection, long usuarioId) throws SQLException {
+        List<Long> ids = new ArrayList<>();
+        try (var statement = Sql.preparar(connection,
+                "SELECT DISTINCT id_tipo_ingresso FROM reserva WHERE id_usuario = ? AND status = 1", usuarioId);
+             var result = statement.executeQuery()) {
+            while (result.next()) ids.add(result.getLong(1));
+        }
+        return ids;
+    }
+
+    public void expirarDoUsuario(Connection connection, long usuarioId) throws SQLException {
+        Sql.atualizar(connection, """
+                UPDATE pedido SET status = 4 WHERE id_usuario = ? AND status = 1
+                    AND data_hora_expiracao <= clock_timestamp()
+                """, usuarioId);
+        Sql.atualizar(connection, """
+                UPDATE reserva r SET status = 3 WHERE r.id_usuario = ? AND r.status = 1
+                  AND (r.data_hora_expiracao <= clock_timestamp() OR EXISTS (
+                    SELECT 1 FROM item_pedido i JOIN pedido p ON p.id = i.id_pedido
+                    WHERE i.id_reserva = r.id AND p.status = 4))
+                """, usuarioId);
+    }
+
+    public Reserva ativa(Connection connection, long usuarioId, long tipoId) throws SQLException {
+        try (var statement = Sql.preparar(connection, """
+                SELECT r.id, r.id_tipo_ingresso, r.quantidade,
+                       EXISTS (SELECT 1 FROM item_pedido i WHERE i.id_reserva = r.id)
+                FROM reserva r WHERE r.id_usuario = ? AND r.id_tipo_ingresso = ? AND r.status = 1
+                """, usuarioId, tipoId); var result = statement.executeQuery()) {
+            return result.next() ? new Reserva(result.getLong(1), result.getLong(2),
+                    result.getInt(3), result.getBoolean(4)) : null;
+        }
+    }
+
+    public Carrinho consultar(Connection connection, long usuarioId) throws SQLException {
+        List<ItemCarrinho> itens = new ArrayList<>();
+        try (var statement = Sql.preparar(connection, """
+                SELECT r.id, t.id, e.id, e.nome, t.descricao, r.quantidade, t.preco, r.data_hora_expiracao
+                FROM reserva r JOIN tipo_ingresso t ON t.id = r.id_tipo_ingresso
+                JOIN evento e ON e.id = t.id_evento
+                WHERE r.id_usuario = ? AND r.status = 1 AND r.data_hora_expiracao > clock_timestamp()
+                    AND NOT EXISTS (SELECT 1 FROM item_pedido i WHERE i.id_reserva = r.id)
+                ORDER BY r.id
+                """, usuarioId); var result = statement.executeQuery()) {
+            while (result.next()) itens.add(new ItemCarrinho(result.getLong(1), result.getLong(2),
+                    result.getLong(3), result.getString(4), result.getString(5), result.getInt(6),
+                    result.getBigDecimal(7), result.getTimestamp(8).toInstant()));
+        }
+        return new Carrinho(itens);
+    }
+}
