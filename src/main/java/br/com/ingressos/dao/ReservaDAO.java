@@ -33,6 +33,10 @@ public class ReservaDAO {
                     SELECT 1 FROM item_pedido i JOIN pedido p ON p.id = i.id_pedido
                     WHERE i.id_reserva = r.id AND p.status = 4))
                 """, usuarioId);
+        Sql.atualizar(connection, """
+                UPDATE pagamento SET status = 4 WHERE status = 1
+                  AND id_pedido IN (SELECT id FROM pedido WHERE id_usuario = ? AND status = 4)
+                """, usuarioId);
     }
 
     public Reserva ativa(Connection connection, long usuarioId, long tipoId) throws SQLException {
