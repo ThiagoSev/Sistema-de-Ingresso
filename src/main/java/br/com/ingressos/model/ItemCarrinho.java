@@ -5,8 +5,13 @@ import java.time.Instant;
 
 public record ItemCarrinho(long reservaId, long tipoIngressoId, long eventoId,
                            String eventoNome, String descricao, int quantidade,
-                           BigDecimal precoUnitario, Instant expiraEm) {
-    public BigDecimal subtotal() {
-        return precoUnitario.multiply(BigDecimal.valueOf(quantidade));
+                           BigDecimal precoUnitario, Instant expiraEm, BigDecimal subtotal) {
+    public ItemCarrinho {
+        subtotal = precoUnitario.multiply(BigDecimal.valueOf(quantidade));
+    }
+
+    public ItemCarrinho(long reservaId, long tipoIngressoId, long eventoId, String eventoNome,
+                        String descricao, int quantidade, BigDecimal precoUnitario, Instant expiraEm) {
+        this(reservaId, tipoIngressoId, eventoId, eventoNome, descricao, quantidade, precoUnitario, expiraEm, null);
     }
 }
