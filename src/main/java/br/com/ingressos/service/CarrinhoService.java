@@ -94,7 +94,11 @@ public class CarrinhoService {
                 throw RegraNegocioException.conflito("ESTOQUE_INSUFICIENTE", "Não há ingressos suficientes disponíveis.");
             }
             Sql.atualizar(connection, "UPDATE reserva SET quantidade = ? WHERE id = ?", quantidade, reservaId);
-            return reservas.consultar(connection, usuarioId);
+            Carrinho carrinho = reservas.consultar(connection, usuarioId);
+            if (carrinho.itens().stream().noneMatch(item -> item.reservaId() == reservaId)) {
+                throw RegraNegocioException.conflito("RESERVA_EXPIRADA", "A reserva expirou. Tente novamente.");
+            }
+            return carrinho;
         });
     }
 

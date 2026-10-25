@@ -140,4 +140,28 @@ class CarrinhoIntegracaoTest extends BancoIntegracao {
                 () -> servico().alterarQuantidade(1, item.reservaId(), 2)).getCodigo());
         assertEquals(1, servico().consultar(1).itens().get(0).quantidade());
     }
+
+    @Test
+    void expiracaoDuranteAlteracaoRetornaConflitoEFazRollback() throws Exception {
+        var item = servico().adicionarAoCarrinho(1, 2, 1, UUID.randomUUID());
+        executar("""
+                CREATE FUNCTION vencer_ao_alterar() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    NEW.data_hora_criacao := clock_timestamp() - INTERVAL '20 minutes';
+                    NEW.data_hora_expiracao := clock_timestamp() - INTERVAL '1 second';
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER vencer_ao_alterar BEFORE UPDATE OF quantidade ON reserva
+                    FOR EACH ROW EXECUTE FUNCTION vencer_ao_alterar();
+                """);
+        try {
+            assertEquals("RESERVA_EXPIRADA", assertThrows(RegraNegocioException.class,
+                    () -> servico().alterarQuantidade(1, item.reservaId(), 2)).getCodigo());
+            var preservado = servico().consultar(1).itens().get(0);
+            assertEquals(1, preservado.quantidade());
+            assertEquals(item.expiraEm(), preservado.expiraEm());
+        } finally {
+            executar("DROP TRIGGER vencer_ao_alterar ON reserva; DROP FUNCTION vencer_ao_alterar()");
+        }
+    }
 }
