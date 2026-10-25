@@ -7,6 +7,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +21,24 @@ public class ReservaDAO {
             """;
 
     public record Reserva(long id, long tipoId, int quantidade, boolean vinculada, int status, Instant expiraEm) { }
+
+    public long criar(Connection connection, long usuarioId, long tipoId, int quantidade,
+                      Instant criadaEm, Instant expiraEm) throws SQLException {
+        return Sql.numero(connection, """
+                INSERT INTO reserva(id_usuario, id_tipo_ingresso, quantidade, data_hora_criacao, data_hora_expiracao)
+                VALUES (?, ?, ?, ?, ?) RETURNING id
+                """, usuarioId, tipoId, quantidade, OffsetDateTime.ofInstant(criadaEm, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(expiraEm, ZoneOffset.UTC));
+    }
+
+    public void alterarQuantidade(Connection connection, long reservaId, int quantidade) throws SQLException {
+        Sql.atualizar(connection, "UPDATE reserva SET quantidade = ? WHERE id = ?", quantidade, reservaId);
+    }
+
+    public void cancelar(Connection connection, long reservaId) throws SQLException {
+        // Repetir o cancelamento não altera reservas já encerradas.
+        Sql.atualizar(connection, "UPDATE reserva SET status = 4 WHERE id = ? AND status = 1", reservaId);
+    }
 
     public List<Long> tiposAtivos(Connection connection, long usuarioId) throws SQLException {
         List<Long> ids = new ArrayList<>();

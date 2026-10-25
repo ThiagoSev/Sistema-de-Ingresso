@@ -5,15 +5,12 @@ import br.com.ingressos.config.DatabaseConfig;
 import br.com.ingressos.dao.EstoqueDAO;
 import br.com.ingressos.dao.IdempotenciaDAO;
 import br.com.ingressos.dao.ReservaDAO;
-import br.com.ingressos.dao.Sql;
 import br.com.ingressos.model.Carrinho;
 import br.com.ingressos.model.ResultadoAdicionarCarrinho;
 
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,15 +55,11 @@ public class CarrinhoService {
                             long reservaId;
                             if (atual == null) {
                                 Instant agora = estoque.agora(connection);
-                                reservaId = Sql.numero(connection, """
-                                        INSERT INTO reserva(id_usuario, id_tipo_ingresso, quantidade, data_hora_criacao, data_hora_expiracao)
-                                        VALUES (?, ?, ?, ?, ?) RETURNING id
-                                        """, usuarioId, tipoIngressoId, quantidade,
-                                        OffsetDateTime.ofInstant(agora, ZoneOffset.UTC),
-                                        OffsetDateTime.ofInstant(agora.plus(prazo), ZoneOffset.UTC));
+                                reservaId = reservas.criar(connection, usuarioId, tipoIngressoId, quantidade,
+                                        agora, agora.plus(prazo));
                             } else {
                                 reservaId = atual.id();
-                                Sql.atualizar(connection, "UPDATE reserva SET quantidade = ? WHERE id = ?", novaQuantidade, reservaId);
+                                reservas.alterarQuantidade(connection, reservaId, novaQuantidade);
                             }
                             Carrinho carrinho = reservas.consultar(connection, usuarioId);
                             var item = carrinho.itens().stream().filter(i -> i.reservaId() == reservaId).findFirst()
@@ -93,7 +86,7 @@ public class CarrinhoService {
             if (acrescimo > 0 && estoque.disponivel(connection, tipo) < acrescimo) {
                 throw RegraNegocioException.conflito("ESTOQUE_INSUFICIENTE", "Não há ingressos suficientes disponíveis.");
             }
-            Sql.atualizar(connection, "UPDATE reserva SET quantidade = ? WHERE id = ?", quantidade, reservaId);
+            reservas.alterarQuantidade(connection, reservaId, quantidade);
             Carrinho carrinho = reservas.consultar(connection, usuarioId);
             if (carrinho.itens().stream().noneMatch(item -> item.reservaId() == reservaId)) {
                 throw RegraNegocioException.conflito("RESERVA_EXPIRADA", "A reserva expirou. Tente novamente.");
@@ -110,8 +103,7 @@ public class CarrinhoService {
             if (reserva.vinculada()) {
                 throw RegraNegocioException.conflito("RESERVA_EM_PEDIDO", "Cancele o pedido para liberar esta reserva.");
             }
-            // Remoção repetida ou de uma reserva já vencida não altera o estoque novamente.
-            Sql.atualizar(connection, "UPDATE reserva SET status = 4 WHERE id = ? AND status = 1", reservaId);
+            reservas.cancelar(connection, reservaId);
             return reservas.consultar(connection, usuarioId);
         });
     }
