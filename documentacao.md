@@ -129,8 +129,8 @@ Passar IDs e quantidades como números. Não consultar estoque separadamente com
 condição para adicionar: o saldo exibido em uma página pode mudar a qualquer instante.
 
 O método busca CSRF automaticamente e cria uma chave UUID por adição intencional.
-Se `fetch` falhar antes de entregar a resposta, faz uma única repetição com a mesma
-chave e corpo. Erros HTTP de negócio não são repetidos.
+Se a rede falhar no envio ou na leitura da resposta, faz uma única repetição com a
+mesma chave e corpo. Erros HTTP de negócio e JSON inválido não são repetidos.
 
 Desabilitar o botão enquanto a chamada estiver pendente: cliques independentes geram
 novas chaves e representam novas adições. Para uma repetição manual, gerar e manter

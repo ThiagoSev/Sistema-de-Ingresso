@@ -52,3 +52,52 @@ test("erros de negócio são propagados sem repetir a alteração", async () => 
     });
     assert.equal(adicoes, 1);
 });
+
+test("repete resposta interrompida sem reaplicar a adição confirmada", async () => {
+    const processadas = new Map();
+    const chamadas = [];
+    let quantidade = 0;
+    globalThis.fetch = async (url, opcoes) => {
+        if (url.endsWith("/csrf")) return Response.json({ csrfToken: "csrf" });
+        chamadas.push(opcoes);
+        const chave = opcoes.headers["Idempotency-Key"];
+        if (!processadas.has(chave)) {
+            quantidade += JSON.parse(opcoes.body).quantidade;
+            processadas.set(chave, { quantidadeReservada: quantidade });
+            return { status: 200, ok: true, json: async () => { throw new TypeError("Conexão interrompida"); } };
+        }
+        return Response.json(processadas.get(chave));
+    };
+    const resultado = await criarApiCompra().adicionarAoCarrinho(1, 2);
+    assert.equal(resultado.quantidadeReservada, 2);
+    assert.equal(quantidade, 2);
+    assert.equal(chamadas.length, 2);
+    assert.deepEqual(chamadas[0], chamadas[1]);
+});
+
+test("não repete JSON inválido nem falha de leitura sem chave", async () => {
+    for (const comChave of [true, false]) {
+        let chamadas = 0;
+        globalThis.fetch = async url => {
+            if (url.endsWith("/csrf")) return Response.json({ csrfToken: "csrf" });
+            chamadas++;
+            if (comChave) return new Response("JSON inválido");
+            return { status: 200, ok: true, json: async () => { throw new TypeError("Conexão interrompida"); } };
+        };
+        const api = criarApiCompra();
+        await assert.rejects(comChave ? api.adicionarAoCarrinho(1, 1) : api.alterarQuantidade(1, 2),
+            comChave ? SyntaxError : TypeError);
+        assert.equal(chamadas, 1);
+    }
+});
+
+test("limita a uma repetição quando a leitura continua falhando", async () => {
+    let chamadas = 0;
+    globalThis.fetch = async url => {
+        if (url.endsWith("/csrf")) return Response.json({ csrfToken: "csrf" });
+        chamadas++;
+        return { status: 200, ok: true, json: async () => { throw new TypeError("Conexão interrompida"); } };
+    };
+    await assert.rejects(criarApiCompra().adicionarAoCarrinho(1, 1), TypeError);
+    assert.equal(chamadas, 2);
+});

@@ -29,15 +29,17 @@ export function criarApiCompra(contextPath = "") {
         if (chave) headers["Idempotency-Key"] = chave;
         const opcoes = { method: metodo, headers, credentials: "same-origin" };
         if (dados !== undefined) opcoes.body = JSON.stringify(dados);
-        let response;
-        try { response = await fetch(`${base}${caminho}`, opcoes); }
-        catch (erro) {
-            // Uma única repetição de falha de rede, mantendo a mesma chave e corpo.
-            if (!chave) throw erro;
-            response = await fetch(`${base}${caminho}`, opcoes);
+        async function enviar() {
+            const response = await fetch(`${base}${caminho}`, opcoes);
+            if (response.status === 401 || response.status === 403) csrfToken = undefined;
+            return lerResposta(response);
         }
-        if (response.status === 401 || response.status === 403) csrfToken = undefined;
-        return lerResposta(response);
+        try { return await enviar(); }
+        catch (erro) {
+            // Inclui falhas de rede durante a leitura do corpo da resposta.
+            if (!chave || !(erro instanceof TypeError) || erro.status !== undefined) throw erro;
+            return enviar();
+        }
     }
 
     return {
