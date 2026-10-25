@@ -4,12 +4,20 @@ import br.com.ingressos.model.Carrinho;
 import br.com.ingressos.model.ItemCarrinho;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ReservaDAO {
+    private static final String CONSULTA_RESERVA = """
+            SELECT r.id, r.id_tipo_ingresso, r.quantidade,
+                   EXISTS (SELECT 1 FROM item_pedido i WHERE i.id_reserva = r.id),
+                   r.status, r.data_hora_expiracao
+            FROM reserva r WHERE r.id_usuario = ?
+            """;
+
     public record Reserva(long id, long tipoId, int quantidade, boolean vinculada, int status, Instant expiraEm) { }
 
     public List<Long> tiposAtivos(Connection connection, long usuarioId) throws SQLException {
@@ -40,27 +48,23 @@ public class ReservaDAO {
     }
 
     public Reserva ativa(Connection connection, long usuarioId, long tipoId) throws SQLException {
-        try (var statement = Sql.preparar(connection, """
-                SELECT r.id, r.id_tipo_ingresso, r.quantidade,
-                       EXISTS (SELECT 1 FROM item_pedido i WHERE i.id_reserva = r.id),
-                       r.status, r.data_hora_expiracao
-                FROM reserva r WHERE r.id_usuario = ? AND r.id_tipo_ingresso = ? AND r.status = 1
-                """, usuarioId, tipoId); var result = statement.executeQuery()) {
-            return result.next() ? new Reserva(result.getLong(1), result.getLong(2),
-                    result.getInt(3), result.getBoolean(4), result.getInt(5), result.getTimestamp(6).toInstant()) : null;
+        try (var statement = Sql.preparar(connection, CONSULTA_RESERVA
+                + " AND r.id_tipo_ingresso = ? AND r.status = 1", usuarioId, tipoId);
+             var result = statement.executeQuery()) {
+            return lerReserva(result);
         }
     }
 
     public Reserva porId(Connection connection, long usuarioId, long reservaId) throws SQLException {
-        try (var statement = Sql.preparar(connection, """
-                SELECT r.id, r.id_tipo_ingresso, r.quantidade,
-                       EXISTS (SELECT 1 FROM item_pedido i WHERE i.id_reserva = r.id),
-                       r.status, r.data_hora_expiracao
-                FROM reserva r WHERE r.id_usuario = ? AND r.id = ?
-                """, usuarioId, reservaId); var result = statement.executeQuery()) {
-            return result.next() ? new Reserva(result.getLong(1), result.getLong(2),
-                    result.getInt(3), result.getBoolean(4), result.getInt(5), result.getTimestamp(6).toInstant()) : null;
+        try (var statement = Sql.preparar(connection, CONSULTA_RESERVA + " AND r.id = ?", usuarioId, reservaId);
+             var result = statement.executeQuery()) {
+            return lerReserva(result);
         }
+    }
+
+    private Reserva lerReserva(ResultSet result) throws SQLException {
+        return result.next() ? new Reserva(result.getLong(1), result.getLong(2),
+                result.getInt(3), result.getBoolean(4), result.getInt(5), result.getTimestamp(6).toInstant()) : null;
     }
 
     public Carrinho consultar(Connection connection, long usuarioId) throws SQLException {
