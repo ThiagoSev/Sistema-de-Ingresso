@@ -164,4 +164,31 @@ class CarrinhoIntegracaoTest extends BancoIntegracao {
             executar("DROP TRIGGER vencer_ao_alterar ON reserva; DROP FUNCTION vencer_ao_alterar()");
         }
     }
+
+    @Test
+    void consultaNaoEsperaBloqueiosDeCompra() throws Exception {
+        servico().adicionarAoCarrinho(1, 2, 1, UUID.randomUUID());
+        var executor = Executors.newSingleThreadExecutor();
+        try (var connection = abrir(); var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute("SELECT id FROM usuario WHERE id = 1 FOR UPDATE");
+            statement.execute("SELECT id FROM evento WHERE id = 1 FOR UPDATE");
+            statement.execute("SELECT id FROM tipo_ingresso WHERE id = 2 FOR UPDATE");
+            try {
+                var consulta = executor.submit(() -> servico().consultar(1));
+                assertEquals(1, consulta.get(2, TimeUnit.SECONDS).itens().size());
+            } finally { connection.rollback(); }
+        } finally { executor.shutdownNow(); }
+    }
+
+    @Test
+    void consultaFiltraVencidasSemAtualizarStatusEValidaUsuario() throws Exception {
+        servico().adicionarAoCarrinho(1, 2, 1, UUID.randomUUID());
+        executar("UPDATE reserva SET data_hora_criacao = clock_timestamp() - INTERVAL '20 minutes', "
+                + "data_hora_expiracao = clock_timestamp() - INTERVAL '5 minutes'");
+        assertTrue(servico().consultar(1).itens().isEmpty());
+        assertEquals(1, numero("SELECT status FROM reserva"));
+        assertEquals(401, assertThrows(RegraNegocioException.class,
+                () -> servico().consultar(999)).getStatusHttp());
+    }
 }

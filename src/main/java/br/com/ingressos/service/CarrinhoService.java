@@ -77,7 +77,7 @@ public class CarrinhoService {
     }
 
     public Carrinho consultar(long usuarioId) throws SQLException {
-        return contexto.executar(usuarioId, List.of(), (connection, tipos) -> reservas.consultar(connection, usuarioId));
+        return contexto.consultar(usuarioId, connection -> reservas.consultar(connection, usuarioId));
     }
 
     /** Quantidade absoluta; repetir esta operação não soma ingressos. */

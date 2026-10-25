@@ -27,18 +27,32 @@ public class ContextoCompra {
         T executar(Connection connection, Map<Long, EstoqueDAO.Tipo> tipos) throws SQLException;
     }
 
+    /** Consulta sem bloquear estoque nem persistir expirações. */
+    public <T> T consultar(long usuarioId, Transacoes.Trabalho<T> trabalho) throws SQLException {
+        RegraNegocioException.exigir(usuarioId > 0, "Usuário inválido.");
+        return transacoes.executar(connection -> {
+            exigirUsuario(connection, usuarioId, false);
+            return trabalho.executar(connection);
+        });
+    }
+
     public <T> T executar(long usuarioId, Collection<Long> tiposExtras, Trabalho<T> trabalho) throws SQLException {
         RegraNegocioException.exigir(usuarioId > 0, "Usuário inválido.");
         return transacoes.executar(connection -> {
-            try (var statement = Sql.preparar(connection, "SELECT id FROM usuario WHERE id = ? FOR UPDATE", usuarioId);
-                 var result = statement.executeQuery()) {
-                if (!result.next()) throw new RegraNegocioException(401, "NAO_AUTENTICADO", "Faça login para continuar.");
-            }
+            exigirUsuario(connection, usuarioId, true);
             var ids = new ArrayList<>(reservas.tiposAtivos(connection, usuarioId));
             ids.addAll(tiposExtras);
             Map<Long, EstoqueDAO.Tipo> tipos = estoque.bloquear(connection, ids);
             reservas.expirarDoUsuario(connection, usuarioId);
             return trabalho.executar(connection, tipos);
         });
+    }
+
+    private void exigirUsuario(Connection connection, long usuarioId, boolean bloquear) throws SQLException {
+        try (var statement = Sql.preparar(connection,
+                "SELECT id FROM usuario WHERE id = ?" + (bloquear ? " FOR UPDATE" : ""), usuarioId);
+             var result = statement.executeQuery()) {
+            if (!result.next()) throw new RegraNegocioException(401, "NAO_AUTENTICADO", "Faça login para continuar.");
+        }
     }
 }

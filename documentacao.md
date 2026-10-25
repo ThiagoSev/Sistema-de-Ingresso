@@ -216,7 +216,7 @@ Não enviar preços unitários, status ou dados de cartão nos pedidos.
 - O banco é a fonte de verdade; sessão e memória da Servlet não guardam estoque.
 - Saldo = capacidade − ingressos emitidos − reservas ATIVAS com prazo futuro.
 - Reservas concluídas não entram na soma; seus ingressos emitidos ocupam estoque.
-- Cada transação usa READ COMMITTED, bloqueia usuário, eventos por ID e tipos por ID.
+- Cada transação de alteração usa READ COMMITTED, bloqueia usuário, eventos por ID e tipos por ID.
   A consulta do saldo ocorre em comando separado após adquirir os bloqueios.
 - O bloqueio do usuário serializa adições e finalizações entre abas/sessões.
   Os bloqueios de evento/tipo coordenam usuários concorrentes.
@@ -234,8 +234,10 @@ Não há limpeza automática dessas chaves nesta versão.
 
 `ExpiracaoListener` executa lotes de até 100 usuários a cada 30 segundos.
 O saldo ignora reservas vencidas mesmo antes da rotina executar. Operações de
-usuário também atualizam suas expirações; se uma operação falhar, sua transação
+alteração do usuário também atualizam suas expirações; se uma operação falhar, sua transação
 inteira é revertida e a rotina poderá efetivar a expiração depois.
+Consultar o carrinho apenas filtra reservas vencidas, sem atualizar estados nem
+adquirir os bloqueios de compra.
 O agendador é encerrado no undeploy. Para desabilitá-lo em um teste de servidor,
 usar `-Dapp.expiracao.habilitada=false`.
 
