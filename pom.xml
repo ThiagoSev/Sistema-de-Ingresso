@@ -21,6 +21,9 @@
         <junit.version>5.11.4</junit.version>
         <gson.version>2.13.2</gson.version>
         <zxing.version>3.5.3</zxing.version>
+        <cargo.version>1.10.29</cargo.version>
+        <tomcat.version>10.1.61</tomcat.version>
+        <app.env.file>${project.basedir}/.env</app.env.file>
     </properties>
 
     <dependencies>
@@ -62,6 +65,42 @@
     <build>
         <finalName>sistema-ingressos</finalName>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.cargo</groupId>
+                <artifactId>cargo-maven3-plugin</artifactId>
+                <version>${cargo.version}</version>
+                <configuration>
+                    <container>
+                        <containerId>tomcat10x</containerId>
+                        <type>installed</type>
+                        <zipUrlInstaller>
+                            <url>https://repo.maven.apache.org/maven2/org/apache/tomcat/tomcat/${tomcat.version}/tomcat-${tomcat.version}.zip</url>
+                            <extractDir>${project.build.directory}/cargo/installs</extractDir>
+                        </zipUrlInstaller>
+                        <systemProperties>
+                            <app.env.file>${app.env.file}</app.env.file>
+                        </systemProperties>
+                    </container>
+                    <configuration>
+                        <type>standalone</type>
+                        <home>${project.build.directory}/cargo/configuration</home>
+                        <properties>
+                            <cargo.servlet.port>8080</cargo.servlet.port>
+                            <cargo.jvmargs>-Dfile.encoding=UTF-8</cargo.jvmargs>
+                        </properties>
+                    </configuration>
+                    <deployables>
+                        <deployable>
+                            <groupId>${project.groupId}</groupId>
+                            <artifactId>${project.artifactId}</artifactId>
+                            <type>war</type>
+                            <properties>
+                                <context>sistema-ingressos</context>
+                            </properties>
+                        </deployable>
+                    </deployables>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

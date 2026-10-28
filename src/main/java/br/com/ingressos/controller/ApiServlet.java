@@ -24,7 +24,7 @@ public abstract class ApiServlet extends HttpServlet {
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("X-Content-Type-Options", "nosniff");
         try {
-            long usuarioId = SessaoHttp.usuario(request);
+            long usuarioId = identificarUsuario(request);
             if (!Set.of("GET", "POST", "PUT", "DELETE").contains(request.getMethod())) {
                 throw new RegraNegocioException(405, "METODO_NAO_PERMITIDO", "Método não permitido.");
             }
@@ -51,6 +51,10 @@ public abstract class ApiServlet extends HttpServlet {
 
     protected abstract void atender(HttpServletRequest request, HttpServletResponse response, long usuarioId)
             throws SQLException, IOException;
+
+    protected long identificarUsuario(HttpServletRequest request) {
+        return SessaoHttp.usuario(request);
+    }
 
     protected static void responder(HttpServletResponse response, Object resultado) throws IOException {
         response.setContentType("application/json");

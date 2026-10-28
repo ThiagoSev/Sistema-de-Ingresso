@@ -7,9 +7,12 @@ import java.util.List;
 public record Pedido(long pedidoId, int status, BigDecimal valorTotal, Instant expiraEm,
                      List<Item> itens, List<Ingresso> ingressos, Pagamento pagamento,
                      boolean pagamentoSimulado, String qrCodeConteudo) {
+
     public record Item(long itemId, long reservaId, long tipoIngressoId, int quantidade,
                        BigDecimal precoUnitario, BigDecimal subtotal) { }
+
     public record Ingresso(long ingressoId, long tipoIngressoId, String codigo, boolean utilizado) { }
+    
     public record Pagamento(long pagamentoId, int formaPagamento, int status) { }
 
     public Pedido {
