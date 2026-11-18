@@ -18,9 +18,18 @@ CREATE TABLE usuario (
     nome_completo VARCHAR(120) NOT NULL,
     data_criacao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     cpf VARCHAR(14) UNIQUE,
-    senha_hash VARCHAR(255) NOT NULL,
-    data_nascimento DATE
+    senha_hash VARCHAR(255),
+    data_nascimento DATE,
+    google_sub VARCHAR(255)
 );
+
+CREATE UNIQUE INDEX uq_usuario_google_sub ON usuario(google_sub) WHERE google_sub IS NOT NULL;
+
+-- E-mail e CPF são únicos sem depender de diferenças de caixa ou pontuação.
+CREATE UNIQUE INDEX uq_usuario_email_normalizado ON usuario (LOWER(email));
+CREATE UNIQUE INDEX uq_usuario_cpf_normalizado
+    ON usuario (regexp_replace(cpf, '[^0-9]', '', 'g'))
+    WHERE cpf IS NOT NULL AND BTRIM(cpf) <> '';
 
 
 CREATE TABLE endereco (

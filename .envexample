@@ -4,5 +4,10 @@
 DB_URL=jdbc:postgresql://localhost:5432/sistema_ingressos
 DB_USER=
 DB_PASSWORD=
+# OAuth 2.0 Web client criado no Google Cloud Console.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# Cadastre esta mesma URL em Authorized redirect URIs do cliente OAuth.
+GOOGLE_REDIRECT_URI=http://localhost:8080/sistema-ingressos/google/callback
 # Use aspas se a senha contiver # ou espacos, por exemplo:
 # DB_PASSWORD="senha com # e espacos"
