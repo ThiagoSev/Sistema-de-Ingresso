@@ -15,7 +15,9 @@
     <link rel="stylesheet" href="${raiz}/assets/css/calendario.css">
 </head>
 <body>
-<jsp:include page="/WEB-INF/views/components/header.jsp" />
+<jsp:include page="/WEB-INF/views/components/header.jsp">
+    <jsp:param name="ativo" value="calendario" />
+</jsp:include>
 
 <main class="cal-pagina">
     <div class="cal-conteudo">

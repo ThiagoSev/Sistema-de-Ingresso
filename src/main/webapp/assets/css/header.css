@@ -1,0 +1,169 @@
+/*
+ * Barra superior compartilhada (WEB-INF/views/components/header.jsp).
+ * Classes com o prefixo "topo"; variáveis no escopo de .topo para não vazar para as páginas.
+ * Para alinhar a barra com o conteúdo de uma página, ajuste --topo-largura.
+ */
+
+.topo {
+    --topo-azul: #2563eb;
+    --topo-azul-escuro: #1d4ed8;
+    --topo-azul-suave: #eaf0fe;
+    --topo-azul-suave-hover: #dbe6fd;
+    --topo-tinta: #14213d;
+    --topo-tinta-suave: #64748b;
+    --topo-borda: #e6eaf2;
+    --topo-largura: 76rem;
+
+    background: #ffffff;
+    border-bottom: 1px solid var(--topo-borda);
+    font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+        "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.4;
+}
+
+.topo *,
+.topo *::before,
+.topo *::after {
+    box-sizing: border-box;
+}
+
+.topo__conteudo {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    /* Mesma regra de largura das páginas (margem lateral de 1rem), para alinhar com o conteúdo. */
+    width: calc(100% - 2rem);
+    max-width: var(--topo-largura);
+    min-height: 4.75rem;
+    margin: 0 auto;
+    padding: 0.75rem 0;
+}
+
+.topo a:focus-visible {
+    outline: 3px solid var(--topo-azul);
+    outline-offset: 3px;
+}
+
+/* ---------- Logo ---------- */
+
+.topo__logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    border-radius: 0.5rem;
+    color: var(--topo-tinta);
+    text-decoration: none;
+}
+
+.topo__logo-icone {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.65rem;
+    background: var(--topo-azul);
+    color: #ffffff;
+}
+
+.topo__logo-texto {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+}
+
+.topo__logo-ponto {
+    color: var(--topo-azul);
+}
+
+.topo__logo:hover .topo__logo-icone {
+    background: var(--topo-azul-escuro);
+}
+
+/* ---------- Divisor e slogan ---------- */
+
+.topo__divisor {
+    flex: none;
+    width: 1px;
+    height: 1.125rem;
+    background: var(--topo-borda);
+}
+
+.topo__slogan {
+    margin: 0;
+    color: var(--topo-tinta-suave);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+/* ---------- Botões ---------- */
+
+.topo__nav {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.topo__botao {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    background: var(--topo-azul-suave);
+    color: var(--topo-azul-escuro);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.topo__botao:hover {
+    background: var(--topo-azul-suave-hover);
+}
+
+/* Botão da página em que o usuário está. */
+.topo__botao--ativo,
+.topo__botao--ativo:hover {
+    background: var(--topo-azul);
+    color: #ffffff;
+}
+
+/* ---------- Telas menores ---------- */
+
+@media (max-width: 52rem) {
+    .topo__divisor,
+    .topo__slogan {
+        display: none;
+    }
+}
+
+@media (max-width: 34rem) {
+    .topo__conteudo {
+        gap: 0.5rem;
+    }
+
+    .topo__logo-texto {
+        font-size: 1.25rem;
+    }
+
+    /* Só o ícone; o nome continua disponível para leitores de tela. */
+    .topo__botao {
+        justify-content: center;
+        width: 2.5rem;
+        padding: 0;
+    }
+
+    .topo__botao-texto {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
