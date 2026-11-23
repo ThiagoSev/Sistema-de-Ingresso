@@ -25,7 +25,8 @@ público para escolher um usuário.
 
 ## 2. Configuração e execução
 
-1. Instalar JDK 17 ou superior, Maven 3.6.3 ou superior, PostgreSQL e Tomcat 10.1.
+1. Instalar JDK 17 ou superior, Maven 3.6.3 ou superior e PostgreSQL.
+   O Cargo baixa o Tomcat 10.1 automaticamente na primeira execução.
 2. Criar um banco vazio e executar `banco.sql`, por exemplo:
 
    ```powershell
@@ -60,22 +61,31 @@ público para escolher um usuário.
    `${OUTRA_VARIAVEL}`. Variáveis do processo têm prioridade sobre o arquivo,
    inclusive quando estiverem vazias; valores obrigatórios vazios causam erro.
 
-5. Definir `APP_ENV_FILE` no ambiente do Tomcat com o caminho absoluto do `.env`.
-   Alternativamente, usar a opção JVM `-Dapp.env.file=C:/caminho/projeto/.env`.
-   A ordem é: propriedade JVM → `APP_ENV_FILE` → `.env` no diretório de execução.
-   A configuração de um serviço Windows deve ser feita no próprio serviço.
+5. No fluxo com Cargo, o `pom.xml` já passa o caminho absoluto do `.env` da raiz
+   para o Tomcat pela propriedade JVM `app.env.file`. Para usar outro arquivo,
+   adicionar `"-Dapp.env.file=C:/caminho/projeto/.env"` ao comando Maven.
 
-6. Gerar o WAR:
+6. Compilar, gerar o WAR e iniciar o Tomcat:
 
    ```powershell
-   mvn package
+   mvn clean package cargo:run
    ```
 
-7. Publicar `target/sistema-ingressos.war` no Tomcat. O contexto padrão é
-   `http://localhost:8080/sistema-ingressos`.
+7. Acessar `http://localhost:8080/sistema-ingressos/meu-carrinho`.
+   O Cargo publica o WAR no contexto `/sistema-ingressos` e mantém o servidor
+   ativo até `Ctrl+C`. Para outra porta, adicionar `"-Dcargo.servlet.port=8081"`.
+   Após alterar código Java, encerrar e executar o comando novamente.
 
-Não há Maven Wrapper ou servidor embutido. A raiz do contexto pode retornar 404,
-pois não há página inicial. `GET /carrinho` sem login retorna 401 em JSON.
+Para publicação manual, gerar o WAR com `mvn package` e copiar
+`target/sistema-ingressos.war` para o Tomcat 10.1. Nesse caso, definir `APP_ENV_FILE`
+com o caminho absoluto do `.env` no ambiente do Tomcat, ou usar a opção JVM
+`-Dapp.env.file=...`. Em um serviço Windows, configurar no próprio serviço.
+A ordem é: propriedade JVM → `APP_ENV_FILE` → `.env` no diretório de execução.
+
+Não há Maven Wrapper ou servidor embutido. O Cargo gerencia uma instalação local
+do Tomcat e sua configuração em `target/cargo/`. A raiz do contexto pode retornar 404,
+pois não há página inicial. `/meu-carrinho` abre a tela sem exigir login.
+`GET /carrinho` sem login retorna um carrinho vazio em JSON, sem consultar o banco.
 As JSPs em `WEB-INF` não são acessíveis diretamente.
 
 O `.env` não pode ser colocado em `src/main/resources` ou `src/main/webapp`.
@@ -178,7 +188,9 @@ Os erros do módulo têm `message`, `codigo` e `status`. Exibir mensagens como t
 
 ## 6. Contratos HTTP
 
-As rotas abaixo são relativas ao contexto. Todas exigem login.
+As rotas abaixo são relativas ao contexto. `GET /carrinho` e `GET /carrinho/csrf`
+aceitam visitantes sem login; a consulta anônima retorna um carrinho vazio e o token
+é exclusivo da sessão do visitante. As demais rotas exigem login.
 POST, PUT e DELETE exigem `X-CSRF-Token`. Corpos devem usar
 `Content-Type: application/json`, com exatamente os campos documentados.
 Adição e finalização também exigem `Idempotency-Key: <UUID>`.

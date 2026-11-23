@@ -30,7 +30,8 @@ public class HttpTroca {
     public int status = 200;
 
     public HttpTroca(String metodo, String caminho, String corpo, boolean autenticado, boolean csrfValido) {
-        sessao.put(SessaoHttp.USUARIO_ID, 1L);
+        if (autenticado) sessao.put(SessaoHttp.USUARIO_ID, 1L);
+        boolean[] temSessao = {autenticado};
         HttpSession session = (HttpSession) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{HttpSession.class},
                 (proxy, method, args) -> {
                     return switch (method.getName()) {
@@ -46,7 +47,10 @@ public class HttpTroca {
                     case "getPathInfo" -> caminho;
                     case "getContentType" -> contentType;
                     case "getHeader" -> headers.get(args[0]);
-                    case "getSession" -> autenticado ? session : null;
+                    case "getSession" -> {
+                        if (args == null || args.length == 0 || Boolean.TRUE.equals(args[0])) temSessao[0] = true;
+                        yield temSessao[0] ? session : null;
+                    }
                     case "getReader" -> new BufferedReader(new StringReader(corpo == null ? "" : corpo));
                     default -> padrao(method.getReturnType());
                 });

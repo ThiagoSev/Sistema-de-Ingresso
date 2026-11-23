@@ -24,16 +24,22 @@ public final class SessaoHttp {
     }
 
     public static long usuario(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        Object id = session == null ? null : session.getAttribute(USUARIO_ID);
-        if (!(id instanceof Long usuarioId) || usuarioId <= 0) {
+        long usuarioId = usuarioOpcional(request);
+        if (usuarioId == 0) {
             throw new RegraNegocioException(401, "NAO_AUTENTICADO", "Faça login para continuar.");
         }
         return usuarioId;
     }
 
-    public static String token(HttpServletRequest request) {
+    /** Zero representa um visitante sem acesso aos dados de uma conta. */
+    public static long usuarioOpcional(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
+        Object id = session == null ? null : session.getAttribute(USUARIO_ID);
+        return id instanceof Long usuarioId && usuarioId > 0 ? usuarioId : 0;
+    }
+
+    public static String token(HttpServletRequest request) {
+        HttpSession session = request.getSession(true);
         synchronized (session) {
             String token = (String) session.getAttribute(CSRF);
             if (token == null) {
