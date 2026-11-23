@@ -43,7 +43,23 @@ public final class DatabaseConfig {
         Dotenv environment = loadEnvironment(envFile);
         Properties settings = connectionProperties(environment::get);
         String url = environment.get("DB_URL").trim();
+        try {
+            // Tomcat uses an isolated webapp classloader; explicitly load the
+            // runtime-scoped JDBC driver before asking DriverManager to connect.
+            Class.forName("org.postgresql.Driver");
+        } catch (ClassNotFoundException exception) {
+            throw new SQLException("O driver JDBC do PostgreSQL não está disponível na aplicação.", exception);
+        }
         return DriverManager.getConnection(url, settings);
+    }
+
+    /** Retorna uma configuração opcional, priorizando o ambiente do processo. */
+    public static String getOptionalValue(String name) {
+        String processValue = System.getenv(name);
+        if (processValue != null && !processValue.isBlank()) return processValue;
+        String file = System.getProperty("app.env.file");
+        if (file == null || file.isBlank()) file = System.getenv("APP_ENV_FILE");
+        return loadEnvironment(Path.of(file == null || file.isBlank() ? ".env" : file)).get(name);
     }
 
     static Dotenv loadEnvironment(Path envFile) {

@@ -7,9 +7,21 @@ Estão implementados carrinho com reservas persistentes, alteração e remoção
 expiração, finalização de pedido, pagamento simulado, emissão de ingressos e QR
 demonstrativo. Gson 2.13.2 serializa JSON e ZXing 3.5.3 gera o QR localmente.
 
-Login, catálogo, calendário e telas continuam sob responsabilidade dos integrantes
-dessas funcionalidades. As JSPs existentes ainda são espaços reservados. A API de
-compra exige uma sessão autenticada; não há endpoint público para escolher um usuário.
+Cadastro, login e logout estão implementados em `/cadastro`, `/login` e `/logout`.
+O login e o cadastro com Google usam OpenID Connect Authorization Code em
+`/google/login` e `/google/callback`. Configure `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` no ambiente ou `.env`. No Google
+Cloud Console, crie um cliente OAuth para aplicação Web e cadastre a URL de
+callback exata; em desenvolvimento, o padrão é
+`http://localhost:8080/sistema-ingressos/google/callback`. Em produção, use HTTPS.
+O token de identidade tem assinatura, emissor, validade e audiência verificados
+no servidor; o `state` e o `nonce` são aleatórios e de uso único. Contas locais
+com o mesmo e-mail não são vinculadas automaticamente. Para banco existente,
+aplique `database/migrations/002_login_google.sql`; `banco.sql` já inclui as
+alterações para uma instalação nova.
+Catálogo, calendário e as demais telas continuam sob responsabilidade dos integrantes
+dessas funcionalidades. A API de compra exige uma sessão autenticada; não há endpoint
+público para escolher um usuário.
 
 ## 2. Configuração e execução
 
@@ -20,6 +32,10 @@ compra exige uma sessão autenticada; não há endpoint público para escolher u
    ```powershell
    psql -U seu_usuario -d sistema_ingressos -v ON_ERROR_STOP=1 -f banco.sql
    ```
+
+   Para um banco criado antes dos índices de autenticação, confira e elimine possíveis
+   e-mails ou CPFs duplicados após normalização e execute uma vez
+   `database/migrations/001_autenticacao.sql`.
 
    O script é uma criação inicial, executada em transação. Não é uma migração para
    bancos existentes, nem é executado automaticamente pela aplicação. IDs são
@@ -82,6 +98,8 @@ A fábrica não cria banco, tabelas, usuários ou pool de conexões.
 
 | Componente | Papel |
 | --- | --- |
+| `AutenticacaoServlet` | Formulários de cadastro, login e logout com proteção CSRF |
+| `AutenticacaoService`, `SenhaHasher`, `UsuarioDAO` | Validação de dados, hash de senha e acesso a contas |
 | `CarrinhoServlet`, `PedidoServlet` | Rotas JSON e imagem PNG |
 | `ApiServlet`, `SessaoHttp` | Autenticação por sessão, CSRF, leitura e erros HTTP |
 | `CarrinhoService` | Adição, consulta, quantidade e remoção |
@@ -100,7 +118,14 @@ campos mutáveis compartilhados de Servlets.
 
 ## 4. Integração com o login
 
-Após validar as credenciais, o responsável pelo login chama:
+As telas HTML usam `GET/POST /login`, `GET/POST /cadastro` e `POST /logout`. Cadastro
+bem-sucedido inicia a sessão automaticamente. Após validar a senha, o Servlet chama
+`SessaoHttp.iniciarAutenticada` para renovar o ID da sessão e definir `usuarioId`.
+Senhas de 8 a 128 caracteres são armazenadas com PBKDF2-HMAC-SHA256 e sal aleatório.
+E-mail é normalizado para minúsculas; CPF é validado e salvo como 11 dígitos. Os dois
+campos têm índices únicos por valor normalizado no banco.
+
+Depois de validar as credenciais, o login inicia a sessão assim:
 
 ```java
 SessaoHttp.iniciarAutenticada(request, usuario.getId());
@@ -110,7 +135,8 @@ Esse método renova o ID da sessão, grava `usuarioId` como `Long` e descarta o
 token CSRF anterior. Nunca chamá-lo antes da validação de senha.
 A API obtém a identidade exclusivamente da sessão; não aceita `usuarioId` no corpo.
 
-No logout, invalidar a sessão. As reservas ficam no banco até remoção, cancelamento
+No logout por POST em `/logout`, a sessão é invalidada após validar o token CSRF.
+As reservas ficam no banco até remoção, cancelamento
 do pedido ou expiração; novo login do mesmo usuário pode recuperá-las.
 O cookie de sessão é HttpOnly e a aplicação usa somente cookies para rastrear sessões.
 
@@ -335,7 +361,7 @@ dublês de request/response; não iniciam um Tomcat.
 
 ## 10. Continuação pela equipe
 
-- Login: validar credenciais e integrar `SessaoHttp.iniciarAutenticada`.
+- Login/cadastro: implementados com CPF, e-mail único, hash de senha e sessão autenticada.
 - Eventos: cadastrar/publicar eventos e tipos; usar `compra-api.js` no botão de compra.
 - Telas: renderizar carrinho, erros, contador de expiração, pedido e simulação.
 - Calendário: consultar os ingressos emitidos do usuário.

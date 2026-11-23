@@ -1,159 +1,120 @@
 # Sistema de Ingressos
 
-Projeto acadêmico desenvolvido para a disciplina de **Desenvolvimento de Sistemas Web 2**.
-O sistema de venda de ingressos para eventos utiliza Java Web com Maven, Tomcat 10.1
-e PostgreSQL.
+Aplicação Java Web para eventos e venda de ingressos. O projeto usa Java 17, Maven,
+Tomcat 10.1, JSP e PostgreSQL.
 
-O backend implementa carrinho com reservas temporárias no PostgreSQL, controle
-de concorrência, idempotência, pedidos, pagamento simulado e emissão de ingressos.
-Inclui QR code demonstrativo, sem cobrança real, para a apresentação acadêmica.
+Este README também registra a parte de autenticação entregue para o grupo: cadastro
+e login local, autenticação com Google, telas de acesso e uma página inicial provisória.
 
-Para integrar a tela de eventos, importar `assets/js/compra-api.js` e chamar
-`compra.adicionarAoCarrinho(tipoIngressoId, quantidade)`. Disponibilidade e reserva
-são verificadas em uma única transação. O login deve integrar
-`SessaoHttp.iniciarAutenticada(request, usuarioId)` após validar as credenciais.
-A tela do carrinho está disponível em `/meu-carrinho` (por exemplo,
-`http://localhost:8080/sistema-ingressos/meu-carrinho`). O acesso à tela e à consulta
-é público: visitantes veem o carrinho vazio, sem necessidade de login ou banco.
-Com uma sessão autenticada, a API permite consultar ingressos, ajustar quantidades, remover reservas
-e criar um pedido com pagamento simulado pendente. A rota `/carrinho` continua
-retornando JSON. As telas de login e eventos continuam a cargo dos respectivos integrantes;
-os links para explorar eventos apontam para a raiz da aplicação.
+## Como executar no IntelliJ
 
-## Pré-requisitos
+1. Abra a pasta do projeto pelo `pom.xml` e aguarde o IntelliJ importar o Maven.
+2. Use o JDK 17. O projeto compila com Java 17, conforme `maven.compiler.release`.
+3. Configure o PostgreSQL e preencha o arquivo `.env` na raiz. Ele não deve ser
+   enviado ao Git.
+4. Se o banco ainda não existe, crie `sistema_ingressos` e execute `banco.sql` nele.
+   Para um banco existente, aplique as migrações pendentes de `database/migrations`.
+5. No IntelliJ, execute a configuração Tomcat **Sistema de Ingressos**. O artefato
+   `sistema-ingressos:war exploded` é publicado com o contexto `/sistema-ingressos`.
 
-- JDK 17 ou superior, com `JAVA_HOME` configurado.
-- Maven 3.6.3 ou superior, disponível no `PATH`.
-- PostgreSQL em execução, com um usuário autorizado a criar o banco e suas tabelas.
-- Acesso à internet na primeira execução para baixar as dependências e o Tomcat 10.1.
-- Cliente `psql` no `PATH` para executar os comandos de banco abaixo.
-- Node.js, caso queira executar os testes JavaScript (opcional).
+O IntelliJ abre `/sistema-ingressos/login`. A raiz `/sistema-ingressos/` é a página
+inicial temporária. Depois de autenticar, a confirmação aparece por três segundos e
+o navegador segue para essa raiz. Quando a home definitiva estiver pronta, substitua
+`src/main/webapp/index.jsp`; o destino dos fluxos de autenticação continua sendo `/`.
 
-## Instalação e execução
+## Configuração local
 
-Os comandos a seguir usam PowerShell no Windows. Abra o terminal na pasta do
-projeto, onde estão `pom.xml` e `banco.sql`.
+Copie `.envexample` para `.env` e configure:
 
-### 1. Verificar as ferramentas
-
-```powershell
-java -version
-mvn -version
-psql --version
-```
-
-### 2. Criar e preparar o banco de dados
-
-Substitua `seu_usuario` pelo usuário do PostgreSQL. Informe a senha quando solicitada.
-
-```powershell
-psql -h localhost -U seu_usuario -d postgres -c "CREATE DATABASE sistema_ingressos;"
-psql -h localhost -U seu_usuario -d sistema_ingressos -v ON_ERROR_STOP=1 -f banco.sql
-```
-
-Execute `banco.sql` apenas em um banco vazio. Ele cria as tabelas e não é executado
-automaticamente pela aplicação. Também é possível criar o banco e executar o
-script pelo pgAdmin.
-
-### 3. Configurar a conexão
-
-Se o arquivo `.env` ainda não existir, copie o modelo:
-
-```powershell
-Copy-Item -LiteralPath .envexample -Destination .env
-```
-
-Edite o `.env` com as credenciais do banco:
-
-```dotenv
+```env
 DB_URL=jdbc:postgresql://localhost:5432/sistema_ingressos
-DB_USER=seu_usuario
-DB_PASSWORD="sua_senha"
+DB_USER=postgres
+DB_PASSWORD=sua_senha_local
+GOOGLE_CLIENT_ID=seu_client_id
+GOOGLE_CLIENT_SECRET=seu_client_secret
+GOOGLE_REDIRECT_URI=http://localhost:8080/sistema-ingressos/google/callback
 ```
 
-O `.env` local está ignorado pelo Git. Mantenha-o na raiz do projeto, fora de
-`src/main/resources` e `src/main/webapp`. Variáveis de ambiente do processo têm
-prioridade sobre os valores do arquivo.
+No Tomcat iniciado pelo IntelliJ, `APP_ENV_FILE` deve apontar para o caminho
+absoluto do `.env`. Também é possível usar a propriedade JVM
+`-Dapp.env.file=C:/caminho/do/projeto/.env`. O arquivo `.env` está ignorado pelo Git;
+nunca coloque nele credenciais reais e depois faça commit.
 
-### 4. Compilar e iniciar pelo Maven (recomendado)
+Para Google, crie um cliente OAuth do tipo **Web application** no Google Cloud
+Console e cadastre a URI de callback acima exatamente. Em implantação externa, use
+uma URI HTTPS pública e idêntica à cadastrada no cliente OAuth.
 
-```powershell
-mvn clean package cargo:run
-```
+## Fluxo de cadastro e login
 
-O Maven baixa as dependências, executa os testes Java e gera o arquivo
-`target/sistema-ingressos.war`. O plugin Cargo baixa o Tomcat 10.1 automaticamente,
-prepara sua configuração em `target/cargo/`, publica o WAR e inicia o servidor na
-porta 8080. Não é necessário instalar o Tomcat manualmente. O projeto não possui
-Maven Wrapper.
+### Conta local
 
-O Cargo informa ao Tomcat o caminho absoluto do `.env` da raiz do projeto pela
-propriedade JVM `app.env.file`; não é necessário definir `APP_ENV_FILE` nesse fluxo.
-Para usar outro arquivo de configuração:
+As páginas são servidas pelo `AutenticacaoServlet`:
 
-```powershell
-mvn package cargo:run "-Dapp.env.file=C:/caminho/configuracao/.env"
-```
+- `GET/POST /cadastro` mostra e processa o formulário.
+- `GET/POST /login` mostra e valida as credenciais.
+- `POST /logout` encerra a sessão.
 
-O terminal exibe os logs e permanece ocupado enquanto o servidor estiver em
-execução. Para encerrá-lo, pressione `Ctrl+C`. Após alterar código Java, encerre o
-servidor e execute o comando novamente. O `cargo:run` sozinho não recompila o projeto.
+O formulário inclui token CSRF associado à sessão. O serviço
+`AutenticacaoService` normaliza o e-mail, valida nome, CPF, data de nascimento e
+senha, verifica duplicidades e persiste o novo usuário numa transação.
+`SenhaHasher` armazena senha como hash PBKDF2 com sal aleatório; a senha original
+nunca é gravada. Ao concluir cadastro ou login, `SessaoHttp.iniciarAutenticada`
+renova o identificador da sessão e grava o ID do usuário nela.
 
-Se a porta 8080 estiver ocupada, escolha outra e ajuste a URL de acesso:
+### Conta Google
 
-```powershell
-mvn package cargo:run "-Dcargo.servlet.port=8081"
-```
+O botão nas telas aponta para `GET /google/login`. O fluxo é OAuth 2.0 Authorization
+Code com OpenID Connect:
 
-### 5. Alternativa: publicar em um Tomcat instalado manualmente
+1. `GoogleOAuthServlet` cria `state` e `nonce` aleatórios e guarda-os na sessão.
+2. O navegador é enviado ao Google para escolher uma conta e autorizar os escopos
+   `openid`, `email` e `profile`.
+3. Em `/google/callback`, o servidor compara o `state`, troca o código por tokens e
+   `GoogleOAuthService` verifica o ID token, sua audiência, assinatura e validade.
+   O `nonce` precisa corresponder ao da sessão e o e-mail deve estar verificado.
+4. `AutenticacaoService.entrarGoogle` localiza a conta pelo identificador estável
+   `sub` do Google. Se for uma identidade nova, cria um usuário sem senha local.
+5. A sessão da aplicação é iniciada da mesma forma que no login por senha.
 
-Para usar uma instalação própria do Tomcat 10.1, ajuste o caminho abaixo. Execute
-os comandos na mesma janela do PowerShell, ainda na raiz do projeto e com o
-servidor anterior encerrado:
+Uma conta local que já usa o mesmo e-mail **não é vinculada automaticamente**.
+Isso evita associar identidades sem uma etapa explícita de vinculação.
 
-```powershell
-$tomcatDir = "C:\apache-tomcat-10.1"
-$env:APP_ENV_FILE = (Resolve-Path -LiteralPath .env).Path
-mvn clean package
-Copy-Item -LiteralPath target/sistema-ingressos.war -Destination "$tomcatDir\webapps\sistema-ingressos.war"
-& "$tomcatDir\bin\catalina.bat" run
-```
+## Onde está cada parte
 
-O terminal exibe os logs e permanece ocupado enquanto o servidor estiver em
-execução. Para encerrá-lo, pressione `Ctrl+C`.
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `src/main/java/br/com/ingressos/controller/AutenticacaoServlet.java` | Rotas, formulários, CSRF, mensagens e fluxo local |
+| `src/main/java/br/com/ingressos/controller/GoogleOAuthServlet.java` | Início e callback OAuth do Google |
+| `src/main/java/br/com/ingressos/controller/SessaoHttp.java` | Sessão autenticada e proteção CSRF |
+| `src/main/java/br/com/ingressos/service/AutenticacaoService.java` | Regras de negócio do cadastro e autenticação |
+| `src/main/java/br/com/ingressos/service/GoogleOAuthService.java` | Configuração OAuth, troca do código e validação OIDC |
+| `src/main/java/br/com/ingressos/service/SenhaHasher.java` | Hash e verificação segura de senhas locais |
+| `src/main/java/br/com/ingressos/dao/UsuarioDAO.java` | Consultas e gravação dos usuários |
+| `src/main/java/br/com/ingressos/config/DatabaseConfig.java` | Leitura do `.env`, configuração JDBC e carregamento do driver PostgreSQL |
+| `src/main/webapp/WEB-INF/views/login.jsp` | Tela de login e confirmação de autenticação |
+| `src/main/webapp/WEB-INF/views/cadastro.jsp` | Tela de cadastro |
+| `src/main/webapp/assets/css/auth.css` | Layout responsivo e identidade visual das telas de acesso |
+| `src/main/webapp/index.jsp` | Mock temporário da home |
+| `banco.sql` | Esquema completo para banco novo |
+| `database/migrations/002_login_google.sql` | Ajustes para suportar usuários Google em banco existente |
+| `.envexample` | Modelo local das variáveis de ambiente |
 
-Se o Tomcat for executado como serviço do Windows, configure `APP_ENV_FILE` com o
-caminho absoluto do `.env` no próprio serviço e reinicie-o. Outra opção é definir
-a propriedade JVM `-Dapp.env.file=C:/caminho/projeto/.env`.
+## Banco de dados
 
-### 6. Acessar a aplicação
+`usuario.google_sub` guarda a identidade Google e tem índice único para impedir que
+uma mesma conta Google seja ligada a mais de um usuário. `senha_hash` aceita nulo
+para contas criadas somente pelo Google. Para instalações novas, `banco.sql` já
+contém essas mudanças. Para bancos anteriores, execute
+`database/migrations/002_login_google.sql` uma vez. Não execute o script inicial
+`banco.sql` sobre banco que já tenha tabelas.
 
-Com o Tomcat iniciado na porta padrão, abra a tela do carrinho:
+## Outras partes do projeto
 
-[http://localhost:8080/sistema-ingressos/meu-carrinho](http://localhost:8080/sistema-ingressos/meu-carrinho)
+O backend também inclui carrinho com reservas temporárias, controle de concorrência,
+idempotência, pedidos, pagamento simulado e emissão de ingresso com QR demonstrativo.
+As rotas de compra exigem sessão autenticada. O pagamento é apenas simulado.
 
-A raiz `http://localhost:8080/sistema-ingressos/` pode retornar 404 porque ainda não
-há página inicial. A API em `/sistema-ingressos/carrinho` retorna JSON; sem login,
-a consulta retorna um carrinho vazio. Operações de compra exigem sessão autenticada. O fluxo completo
-de compra depende da integração do login e do catálogo de eventos descrita acima.
-
-## Testes
-
-Para executar os testes Java:
-
-```powershell
-mvn test
-```
-
-Para executar os testes do módulo JavaScript, com Node.js instalado:
-
-```powershell
-node --test src/test/js/compra-api.test.mjs
-```
-
-Os testes com PostgreSQL exigem `TEST_DB_URL`, `TEST_DB_USER` e `TEST_DB_PASSWORD`
-de um banco exclusivo para testes. Consulte a documentação abaixo para preparar
-esse ambiente.
-
-Consulte [documentacao.md](documentacao.md) para configurar o ambiente, integrar
-login e telas, usar as rotas HTTP e executar a suíte de integração.
+Para gerar o WAR pela linha de comando, use `mvn package`. Os testes Java rodam com
+`mvn test`; testes de integração PostgreSQL precisam de um banco de teste exclusivo.
+O módulo JavaScript pode ser testado com
+`node --test src/test/js/compra-api.test.mjs`.
