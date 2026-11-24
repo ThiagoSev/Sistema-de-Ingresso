@@ -3,24 +3,32 @@
 Aplicação Java Web para eventos e venda de ingressos. O projeto usa Java 17, Maven,
 Tomcat 10.1, JSP e PostgreSQL.
 
-Este README também registra a parte de autenticação entregue para o grupo: cadastro
-e login local, autenticação com Google, telas de acesso e uma página inicial provisória.
+O catálogo público lista os eventos publicados com ingressos disponíveis e permite
+adicioná-los ao carrinho, que continua usando as APIs de compra existentes.
 
 ## Como executar no IntelliJ
 
 1. Abra a pasta do projeto pelo `pom.xml` e aguarde o IntelliJ importar o Maven.
-2. Use o JDK 17. O projeto compila com Java 17, conforme `maven.compiler.release`.
+2. Configure o JDK 17. O projeto compila com Java 17, conforme `maven.compiler.release`.
 3. Configure o PostgreSQL e preencha o arquivo `.env` na raiz. Ele não deve ser
    enviado ao Git.
 4. Se o banco ainda não existe, crie `sistema_ingressos` e execute `banco.sql` nele.
    Para um banco existente, aplique as migrações pendentes de `database/migrations`.
-5. No IntelliJ, execute a configuração Tomcat **Sistema de Ingressos**. O artefato
-   `sistema-ingressos:war exploded` é publicado com o contexto `/sistema-ingressos`.
+5. Para iniciar o Tomcat instalado em `C:\Apps\apache-tomcat-10.1.61`, execute a
+   classe `br.com.ingressos.IniciarTomcat` no IntelliJ. Para outra instalação,
+   configure a opção de VM `-Dtomcat.home=C:\caminho\do\tomcat`. O Tomcat precisa
+   ter o WAR publicado em `webapps` e o caminho de `APP_ENV_FILE` configurado no
+   ambiente ou em `bin\setenv.bat`.
 
-O IntelliJ abre `/sistema-ingressos/login`. A raiz `/sistema-ingressos/` é a página
-inicial temporária. Depois de autenticar, a confirmação aparece por três segundos e
-o navegador segue para essa raiz. Quando a home definitiva estiver pronta, substitua
-`src/main/webapp/index.jsp`; o destino dos fluxos de autenticação continua sendo `/`.
+   Essa classe apenas inicia o Tomcat: ela não gera nem atualiza o WAR. Para aplicar
+   alterações, gere-o com `mvn package` e atualize o arquivo em `webapps`. O Tomcat
+   abre em um processo separado; para encerrá-lo, execute `bin\shutdown.bat`.
+
+A aplicação fica disponível em `http://localhost:8080/sistema-ingressos`. Acesse
+`/` ou `/eventos` para explorar o catálogo, `/login` para autenticar e
+`/meu-carrinho` para abrir o carrinho. Os eventos e tipos de ingresso exibidos vêm
+do PostgreSQL; publique eventos futuros e cadastre seus tipos no banco para que
+apareçam no catálogo.
 
 ## Configuração local
 
@@ -83,6 +91,11 @@ Isso evita associar identidades sem uma etapa explícita de vinculação.
 
 | Arquivo | Responsabilidade |
 | --- | --- |
+| `src/main/java/br/com/ingressos/IniciarTomcat.java` | Ponto de entrada Java que inicia o Tomcat instalado |
+| `src/main/java/br/com/ingressos/controller/EventoServlet.java` | Página `/eventos` e API pública do catálogo |
+| `src/main/java/br/com/ingressos/dao/EventoDAO.java` | Consulta eventos publicados com estoque disponível |
+| `src/main/webapp/WEB-INF/views/eventos.jsp` | Tela de catálogo e detalhes dos eventos |
+| `src/main/webapp/assets/js/eventos.js` | Catálogo, seleção de ingressos e integração com o carrinho |
 | `src/main/java/br/com/ingressos/controller/AutenticacaoServlet.java` | Rotas, formulários, CSRF, mensagens e fluxo local |
 | `src/main/java/br/com/ingressos/controller/GoogleOAuthServlet.java` | Início e callback OAuth do Google |
 | `src/main/java/br/com/ingressos/controller/SessaoHttp.java` | Sessão autenticada e proteção CSRF |
@@ -94,7 +107,7 @@ Isso evita associar identidades sem uma etapa explícita de vinculação.
 | `src/main/webapp/WEB-INF/views/login.jsp` | Tela de login e confirmação de autenticação |
 | `src/main/webapp/WEB-INF/views/cadastro.jsp` | Tela de cadastro |
 | `src/main/webapp/assets/css/auth.css` | Layout responsivo e identidade visual das telas de acesso |
-| `src/main/webapp/index.jsp` | Mock temporário da home |
+| `src/main/webapp/index.jsp` | Redirecionamento da raiz para o catálogo |
 | `banco.sql` | Esquema completo para banco novo |
 | `database/migrations/002_login_google.sql` | Ajustes para suportar usuários Google em banco existente |
 | `.envexample` | Modelo local das variáveis de ambiente |

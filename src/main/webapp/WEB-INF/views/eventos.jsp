@@ -45,7 +45,7 @@
             </div>
 
             <div class="event-count">
-                <strong id="eventCount">04</strong>
+                <strong id="eventCount">00</strong>
                 <span>eventos disponíveis</span>
             </div>
         </div>
@@ -62,6 +62,8 @@
             </span>
         </div>
 
+        <p id="eventsMessage" class="events-message" role="status" aria-live="polite">Carregando eventos…</p>
+        <button id="retryEvents" class="retry-events hidden" type="button">Tentar novamente</button>
         <div class="events-grid" id="eventsGrid"></div>
 
         <footer class="page-footer">
@@ -86,7 +88,7 @@
 
 </main>
 
-<script src="${pageContext.request.contextPath}/assets/js/eventos.js"></script>
+<script type="module" src="${pageContext.request.contextPath}/assets/js/eventos.js"></script>
 
 
 </body>

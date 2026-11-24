@@ -19,9 +19,9 @@ no servidor; o `state` e o `nonce` são aleatórios e de uso único. Contas loca
 com o mesmo e-mail não são vinculadas automaticamente. Para banco existente,
 aplique `database/migrations/002_login_google.sql`; `banco.sql` já inclui as
 alterações para uma instalação nova.
-Catálogo, calendário e as demais telas continuam sob responsabilidade dos integrantes
-dessas funcionalidades. A API de compra exige uma sessão autenticada; não há endpoint
-público para escolher um usuário.
+A vitrine pública lista eventos futuros publicados com tipos de ingresso disponíveis;
+cadastro e gerenciamento de eventos permanecem fora deste fluxo. Adicionar ingressos
+ao carrinho exige uma sessão autenticada; não há endpoint público para escolher um usuário.
 
 ## 2. Configuração e execução
 
@@ -71,7 +71,8 @@ público para escolher um usuário.
    mvn clean package cargo:run
    ```
 
-7. Acessar `http://localhost:8080/sistema-ingressos/meu-carrinho`.
+7. Acessar `http://localhost:8080/sistema-ingressos/` para abrir o catálogo ou
+   `/meu-carrinho` para abrir o carrinho.
    O Cargo publica o WAR no contexto `/sistema-ingressos` e mantém o servidor
    ativo até `Ctrl+C`. Para outra porta, adicionar `"-Dcargo.servlet.port=8081"`.
    Após alterar código Java, encerrar e executar o comando novamente.
@@ -98,6 +99,8 @@ A fábrica não cria banco, tabelas, usuários ou pool de conexões.
 
 | Componente | Papel |
 | --- | --- |
+| `EventoServlet`, `EventoDAO` | Catálogo público de eventos futuros publicados e ingressos disponíveis |
+| `ExecutarSistema` | Inicializa o build e o Tomcat via Maven/Cargo |
 | `AutenticacaoServlet` | Formulários de cadastro, login e logout com proteção CSRF |
 | `AutenticacaoService`, `SenhaHasher`, `UsuarioDAO` | Validação de dados, hash de senha e acesso a contas |
 | `CarrinhoServlet`, `PedidoServlet` | Rotas JSON e imagem PNG |
@@ -197,6 +200,7 @@ Adição e finalização também exigem `Idempotency-Key: <UUID>`.
 
 | Método | Rota | Corpo / resposta |
 | --- | --- | --- |
+| GET | `/api/eventos` | `[{id,nome,descricao,inicio,fim,cidade,estado,tiposIngresso:[{id,descricao,preco,disponiveis}]}]` |
 | GET | `/carrinho/csrf` | `{"csrfToken":"..."}` |
 | GET | `/carrinho` | `{itens, total}` |
 | POST | `/carrinho/itens` | `{"tipoIngressoId":12,"quantidade":2}` |

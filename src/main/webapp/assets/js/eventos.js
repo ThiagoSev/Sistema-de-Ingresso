@@ -1,109 +1,233 @@
-const events = [
-  {
-    id: 1, title: "Festival Som & Cidade", category: "Música e cultura",
-    description: "Uma noite para celebrar a música, descobrir novos artistas e curtir experiências inesquecíveis.",
-    date: "18 de abril de 2027", time: "16h às 23h", location: "Parque de Eventos, Campinas – SP",
-    fullDescription: "Prepare-se para uma experiência cheia de música e energia! O Festival Som & Cidade reúne artistas de diferentes estilos em uma programação especial, com apresentações ao vivo, espaço gastronômico e atividades para aproveitar com os amigos. Chegue cedo e aproveite cada momento.",
-    art: "art-1", symbol: "♫", caption: "Viva a música"
-  },
-  {
-    id: 2, title: "Noite de Cinema ao Ar Livre", category: "Cinema e lazer",
-    description: "Uma sessão especial sob as estrelas, com clima aconchegante e muita diversão.",
-    date: "25 de abril de 2027", time: "19h às 22h", location: "Praça Central, Paulínia – SP",
-    fullDescription: "Que tal assistir a um grande filme ao ar livre? Traga sua companhia, escolha um lugar confortável e aproveite uma noite diferente. O evento conta com área de convivência, opções de alimentação e uma sessão especial em tela gigante.",
-    art: "art-2", symbol: "▻", caption: "Uma noite especial"
-  },
-  {
-    id: 3, title: "Feira Criativa & Arte", category: "Arte e criatividade",
-    description: "Conheça artistas independentes, produtos autorais e projetos criativos da região.",
-    date: "09 de maio de 2027", time: "10h às 18h", location: "Espaço Cultural, Hortolândia – SP",
-    fullDescription: "A Feira Criativa & Arte é um encontro para valorizar a criatividade local. Explore produtos feitos à mão, ilustrações, decoração, moda independente e trabalhos de artistas da região. Um espaço para conhecer novas ideias e apoiar pequenos criadores.",
-    art: "art-3", symbol: "✳", caption: "Ideias que inspiram"
-  },
-  {
-    id: 4, title: "Festival Sabores do Brasil", category: "Gastronomia",
-    description: "Uma viagem pelos sabores brasileiros, com comidas típicas e atrações culturais.",
-    date: "22 de maio de 2027", time: "11h às 20h", location: "Centro de Convivência, Campinas – SP",
-    fullDescription: "Descubra a diversidade da culinária brasileira em um festival cheio de sabor. O evento reúne pratos típicos de diferentes regiões, sobremesas, bebidas não alcoólicas e apresentações culturais. Uma ótima oportunidade para experimentar novidades e aproveitar o dia.",
-    art: "art-4", symbol: "✦", caption: "Sabores e encontros"
-  }
-];
+import { criarApiCompra } from "./compra-api.js";
 
-const grid = document.getElementById("eventsGrid");
-const eventsView = document.getElementById("eventsView");
-const detailView = document.getElementById("detailView");
-const detail = document.getElementById("eventDetail");
+const contexto = document.body.dataset.contextPath || "";
+const apiCompra = criarApiCompra(contexto);
+const $ = id => document.getElementById(id);
+const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const formatoData = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" });
+const formatoHora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const simbolos = ["♫", "▻", "✳", "✦"];
+let eventos = [];
 
-function renderEvents() {
-  grid.innerHTML = events.map(event => `
-    <article class="event-card" tabindex="0" role="button" aria-label="Ver informações de ${event.title}" data-id="${event.id}">
-      <div class="event-art ${event.art}">
-        <span class="art-symbol">${event.symbol}</span>
-        <span class="art-caption">${event.caption}</span>
-      </div>
-      <div class="event-info">
-        <span class="category">${event.category}</span>
-        <h3>${event.title}</h3>
-        <p class="event-description">${event.description}</p>
-        <div class="event-meta">
-          <span class="meta-item">▦ ${event.date}</span>
-          <span class="meta-item">⌖ ${event.location.split("–")[0].trim()}</span>
-        </div>
-        <span class="event-arrow">Ver detalhes →</span>
-      </div>
-    </article>
-  `).join("");
+function elemento(tag, classe, texto) {
+    const node = document.createElement(tag);
+    if (classe) node.className = classe;
+    if (texto !== undefined && texto !== null) node.textContent = texto;
+    return node;
+}
 
-  grid.querySelectorAll(".event-card").forEach(card => {
-    const open = () => showDetails(Number(card.dataset.id));
-    card.addEventListener("click", open);
-    card.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+function dadosEvento(evento) {
+    const inicio = new Date(evento.inicio);
+    const cidade = [evento.cidade, evento.estado].filter(Boolean).join(" – ");
+    return {
+        data: formatoData.format(inicio),
+        hora: formatoHora.format(inicio),
+        local: cidade || "Local a confirmar",
+        arte: `art-${((evento.id - 1) % simbolos.length) + 1}`,
+        simbolo: simbolos[(evento.id - 1) % simbolos.length]
+    };
+}
+
+function criarArte(evento, classe) {
+    const dados = dadosEvento(evento);
+    const arte = elemento("div", `${classe} ${dados.arte}`);
+    arte.append(
+        elemento("span", "art-symbol", dados.simbolo),
+        elemento("span", "art-caption", "VIVA ESSE MOMENTO")
+    );
+    return arte;
+}
+
+function criarCartao(evento) {
+    const dados = dadosEvento(evento);
+    const card = elemento("article", "event-card");
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `Ver informações de ${evento.nome}`);
+    card.append(criarArte(evento, "event-art"));
+
+    const info = elemento("div", "event-info");
+    info.append(
+        elemento("span", "category", "EVENTO"),
+        elemento("h3", "", evento.nome),
+        elemento("p", "event-description", evento.descricao || "Confira os detalhes deste evento."),
+    );
+    const meta = elemento("div", "event-meta");
+    meta.append(
+        elemento("span", "meta-item", `▦ ${dados.data}`),
+        elemento("span", "meta-item", `⌖ ${dados.local}`)
+    );
+    info.append(meta, elemento("span", "event-arrow", "Ver detalhes →"));
+    card.append(info);
+    card.addEventListener("click", () => mostrarDetalhes(evento.id));
+    card.addEventListener("keydown", eventKey => {
+        if (eventKey.key === "Enter" || eventKey.key === " ") {
+            eventKey.preventDefault();
+            mostrarDetalhes(evento.id);
+        }
     });
-  });
+    return card;
 }
 
-function showDetails(id) {
-  const event = events.find(item => item.id === id);
-  if (!event) return;
-  detail.innerHTML = `
-    <div class="detail-card">
-      <div class="detail-art ${event.art}">
-        <span class="art-symbol">${event.symbol}</span>
-        <span class="art-caption">${event.caption}</span>
-      </div>
-      <div class="detail-content">
-        <span class="category">${event.category}</span>
-        <h1>${event.title}<span class="blue-dot">.</span></h1>
-        <p class="detail-description">${event.fullDescription}</p>
-        <div class="detail-facts">
-          <div class="fact"><span class="fact-label">Data</span><span class="fact-value">${event.date}</span></div>
-          <div class="fact"><span class="fact-label">Horário</span><span class="fact-value">${event.time}</span></div>
-        </div>
-        <div class="location-box"><span class="location-pin">⌖</span><span><strong>Local do evento</strong><br>${event.location}</span></div>
-        <button class="primary-button" id="buyButton" type="button">Comprar ingresso <span aria-hidden="true">→</span></button>
-        <p class="demo-note">Confira as informações antes de continuar para a compra.</p>
-      </div>
-    </div>
-  `;
-  eventsView.classList.add("hidden");
-  detailView.classList.remove("hidden");
-  window.scrollTo({ top: 0, behavior: "smooth" });
-  document.getElementById("buyButton").addEventListener("click", () => {
-    alert("A tela de compra de ingressos será conectada nesta etapa do projeto.");
-  });
+function renderizarEventos() {
+    const grid = $("eventsGrid");
+    grid.replaceChildren(...eventos.map(criarCartao));
+    $("eventCount").textContent = String(eventos.length).padStart(2, "0");
+    $("eventsMessage").hidden = eventos.length > 0;
+    $("eventsMessage").textContent = eventos.length
+        ? ""
+        : "Ainda não há eventos publicados com ingressos disponíveis.";
 }
 
-function showEvents() {
-  detailView.classList.add("hidden");
-  eventsView.classList.remove("hidden");
-  window.scrollTo({ top: 0, behavior: "smooth" });
+function campoDetalhe(rotulo, valor) {
+    const campo = elemento("div", "fact");
+    campo.append(
+        elemento("span", "fact-label", rotulo),
+        elemento("span", "fact-value", valor)
+    );
+    return campo;
 }
 
-document.getElementById("backButton").addEventListener("click", showEvents);
-document.getElementById("brandHome").addEventListener("click", e => { e.preventDefault(); showEvents(); });
-document.getElementById("cartButton").addEventListener("click", () => {
-  alert("A tela Meu carrinho será integrada em outra etapa do projeto.");
+function mostrarErroCompra(container, erro) {
+    container.replaceChildren();
+    const texto = erro.status === 401
+        ? "Entre na sua conta para reservar ingressos."
+        : erro.message || "Não foi possível adicionar o ingresso ao carrinho.";
+    container.append(elemento("span", "", texto));
+    if (erro.status === 401) {
+        const link = elemento("a", "", " Fazer login");
+        link.href = `${contexto}/login`;
+        container.append(link);
+    }
+}
+
+function mostrarDetalhes(id) {
+    const evento = eventos.find(item => item.id === id);
+    if (!evento) return;
+
+    const dados = dadosEvento(evento);
+    const card = elemento("div", "detail-card");
+    card.append(criarArte(evento, "detail-art"));
+    const conteudo = elemento("div", "detail-content");
+    conteudo.append(
+        elemento("span", "category", "EVENTO"),
+        elemento("h1", "", `${evento.nome}.`),
+        elemento("p", "detail-description", evento.descricao || "Confira os tipos de ingresso disponíveis.")
+    );
+
+    const fatos = elemento("div", "detail-facts");
+    fatos.append(campoDetalhe("Data", dados.data), campoDetalhe("Horário", dados.hora));
+    conteudo.append(fatos);
+
+    const local = elemento("div", "location-box");
+    local.append(
+        elemento("span", "location-pin", "⌖"),
+        elemento("span", "", `Local do evento: ${dados.local}`)
+    );
+    conteudo.append(local);
+
+    const tipoLabel = elemento("label", "ticket-type-label", "Tipo de ingresso");
+    tipoLabel.htmlFor = "tipoIngresso";
+    const tipoSelect = elemento("select", "ticket-type-select");
+    tipoSelect.id = "tipoIngresso";
+    for (const tipo of evento.tiposIngresso) {
+        const option = elemento(
+            "option",
+            "",
+            `${tipo.descricao} · ${moeda.format(tipo.preco)} · ${tipo.disponiveis} disponíveis`
+        );
+        option.value = tipo.id;
+        option.dataset.disponiveis = tipo.disponiveis;
+        tipoSelect.append(option);
+    }
+    conteudo.append(tipoLabel, tipoSelect);
+
+    const compra = elemento("div", "purchase-controls");
+    const quantidadeLabel = elemento("label", "quantity-label", "Quantidade");
+    const quantidade = elemento("input", "quantity-input");
+    quantidade.type = "number";
+    quantidade.min = "1";
+    quantidade.max = String(Math.min(10, evento.tiposIngresso[0].disponiveis));
+    quantidade.value = "1";
+    quantidadeLabel.append(quantidade);
+    const botao = elemento("button", "primary-button", "Adicionar ao carrinho →");
+    botao.type = "button";
+    const mensagem = elemento("p", "purchase-message");
+    mensagem.setAttribute("role", "status");
+    compra.append(quantidadeLabel, botao);
+    conteudo.append(compra, mensagem);
+    card.append(conteudo);
+
+    tipoSelect.addEventListener("change", () => {
+        quantidade.max = String(Math.min(10, Number(tipoSelect.selectedOptions[0].dataset.disponiveis)));
+    });
+    botao.addEventListener("click", async () => {
+        const tipoIngressoId = Number(tipoSelect.value);
+        const numeroIngressos = Number(quantidade.value);
+        if (!Number.isInteger(numeroIngressos) || numeroIngressos < 1
+                || numeroIngressos > Number(quantidade.max)) {
+            mensagem.textContent = `Escolha uma quantidade entre 1 e ${quantidade.max}.`;
+            return;
+        }
+        botao.disabled = true;
+        mensagem.textContent = "Adicionando ao carrinho…";
+        try {
+            await apiCompra.adicionarAoCarrinho(tipoIngressoId, numeroIngressos);
+            window.location.assign(`${contexto}/meu-carrinho`);
+        } catch (erro) {
+            mostrarErroCompra(mensagem, erro);
+        } finally {
+            botao.disabled = false;
+        }
+    });
+
+    $("eventsView").classList.add("hidden");
+    $("detailView").classList.remove("hidden");
+    $("eventDetail").replaceChildren(card);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function mostrarEventos() {
+    $("detailView").classList.add("hidden");
+    $("eventsView").classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function carregarEventos() {
+    $("retryEvents").classList.add("hidden");
+    $("eventsMessage").hidden = false;
+    $("eventsMessage").textContent = "Carregando eventos…";
+    try {
+        const resposta = await fetch(`${contexto}/api/eventos`, { credentials: "same-origin" });
+        let dados;
+        try {
+            dados = await resposta.json();
+        } catch {
+            throw new Error("O servidor retornou uma resposta inválida ao carregar os eventos.");
+        }
+        if (!resposta.ok) {
+            throw new Error(dados.mensagem || "Não foi possível carregar os eventos.");
+        }
+        if (!Array.isArray(dados)) {
+            throw new Error("Não foi possível interpretar o catálogo de eventos.");
+        }
+        eventos = dados;
+        renderizarEventos();
+    } catch (erro) {
+        eventos = [];
+        $("eventsGrid").replaceChildren();
+        $("eventCount").textContent = "00";
+        $("eventsMessage").textContent = erro instanceof TypeError
+            ? "Não foi possível conectar. Verifique a conexão e tente novamente."
+            : erro.message || "Não foi possível carregar os eventos.";
+        $("eventsMessage").hidden = false;
+        $("retryEvents").classList.remove("hidden");
+    }
+}
+
+$("backButton").addEventListener("click", mostrarEventos);
+$("cartButton").addEventListener("click", () => {
+    window.location.assign(`${contexto}/meu-carrinho`);
 });
-document.getElementById("eventCount").textContent = String(events.length).padStart(2, "0");
-renderEvents();
+$("retryEvents").addEventListener("click", carregarEventos);
+carregarEventos();
