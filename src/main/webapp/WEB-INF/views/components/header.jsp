@@ -1,13 +1,13 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%--
-  Barra superior compartilhada (logo, slogan e botões Calendário e Meu carrinho).
+  Barra superior compartilhada (logo, slogan e botões Eventos, Calendário e Meu carrinho).
 
   Uso, no início do <body> de cada página:
     <jsp:include page="/WEB-INF/views/components/header.jsp">
         <jsp:param name="ativo" value="calendario" />
     </jsp:include>
-  O parâmetro "ativo" (calendario ou carrinho) destaca o botão da página atual; é opcional.
+  O parâmetro "ativo" (eventos, calendario ou carrinho) destaca a página atual; é opcional.
 
   Os estilos vêm de assets/css/header.css, carregado aqui mesmo para que qualquer página
   que inclua o cabeçalho já o exiba corretamente.
@@ -16,8 +16,9 @@
 
 <%-- Rotas dos links: ajuste aqui se alguma mudar. --%>
 <c:set var="rotaInicio" value="${raiz}/" />
+<c:set var="rotaEventos" value="${raiz}/eventos" />
 <c:set var="rotaCalendario" value="${raiz}/calendario" />
-<c:set var="rotaCarrinho" value="${raiz}/carrinho" />
+<c:set var="rotaCarrinho" value="${raiz}/meu-carrinho" />
 
 <link rel="stylesheet" href="${raiz}/assets/css/header.css">
 
@@ -34,6 +35,12 @@
         <p class="topo__slogan">Seu próximo momento começa aqui</p>
 
         <nav class="topo__nav" aria-label="Principal">
+            <a class="topo__botao ${param.ativo eq 'eventos' ? 'topo__botao--ativo' : ''}"
+               href="${rotaEventos}"
+               <c:if test="${param.ativo eq 'eventos'}">aria-current="page"</c:if>>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18v14H3z"/><path d="M7 9h10M7 13h6"/></svg>
+                <span class="topo__botao-texto">Eventos</span>
+            </a>
             <a class="topo__botao ${param.ativo eq 'calendario' ? 'topo__botao--ativo' : ''}"
                href="${rotaCalendario}"
                <c:if test="${param.ativo eq 'calendario'}">aria-current="page"</c:if>>

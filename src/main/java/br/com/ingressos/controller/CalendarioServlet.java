@@ -19,11 +19,8 @@ import java.sql.SQLException;
 @WebServlet("/calendario")
 public class CalendarioServlet extends HttpServlet {
 
-    /**
-     * Atributo de sessão com o ID (Long) do usuário autenticado. É o contrato esperado
-     * do login: quando a autenticação definir outro nome, basta ajustar esta constante.
-     */
-    static final String ATRIBUTO_SESSAO_USUARIO_ID = "usuarioId";
+    /** Mesmo atributo (Long) gravado pelo fluxo de autenticação em SessaoHttp. */
+    static final String ATRIBUTO_SESSAO_USUARIO_ID = SessaoHttp.USUARIO_ID;
 
     private static final String VIEW = "/WEB-INF/views/calendario.jsp";
 

@@ -35,26 +35,31 @@ public final class DatabaseConfig {
         return getConnection(Path.of(file == null || file.isBlank() ? ".env" : file));
     }
 
+    /**
+     * Usa um caminho explícito para o arquivo de configuração. O arquivo pode
+     * estar ausente se todas as credenciais forem fornecidas pelo ambiente.
+     */
     public static Connection getConnection(Path envFile) throws SQLException {
         Dotenv environment = loadEnvironment(envFile);
         Properties settings = connectionProperties(environment::get);
         String url = environment.get("DB_URL").trim();
-        carregarDriver();
+        try {
+            // Tomcat uses an isolated webapp classloader; explicitly load the
+            // runtime-scoped JDBC driver before asking DriverManager to connect.
+            Class.forName("org.postgresql.Driver");
+        } catch (ClassNotFoundException exception) {
+            throw new SQLException("O driver JDBC do PostgreSQL não está disponível na aplicação.", exception);
+        }
         return DriverManager.getConnection(url, settings);
     }
 
-    /**
-     * No Tomcat o driver fica em WEB-INF/lib e o DriverManager já foi inicializado pelo
-     * servidor, então o registro automático (ServiceLoader) pode não encontrá-lo e causar
-     * "No suitable driver found". Carregar a classe a registra explicitamente.
-     */
-    private static void carregarDriver() {
-        try {
-            Class.forName("org.postgresql.Driver");
-        } catch (ClassNotFoundException exception) {
-            throw new IllegalStateException(
-                    "Driver JDBC do PostgreSQL não encontrado no classpath da aplicação.");
-        }
+    /** Retorna uma configuração opcional, priorizando o ambiente do processo. */
+    public static String getOptionalValue(String name) {
+        String processValue = System.getenv(name);
+        if (processValue != null && !processValue.isBlank()) return processValue;
+        String file = System.getProperty("app.env.file");
+        if (file == null || file.isBlank()) file = System.getenv("APP_ENV_FILE");
+        return loadEnvironment(Path.of(file == null || file.isBlank() ? ".env" : file)).get(name);
     }
 
     static Dotenv loadEnvironment(Path envFile) {
@@ -70,6 +75,7 @@ public final class DatabaseConfig {
                     .ignoreIfMissing()
                     .load();
         } catch (DotenvException exception) {
+            // A mensagem original pode conter uma linha com credenciais.
             throw new IllegalStateException(
                     "Não foi possível ler o arquivo .env. Confira o formato e as permissões.");
         }
@@ -83,6 +89,7 @@ public final class DatabaseConfig {
 
         Properties properties = new Properties();
         properties.setProperty("user", requiredValue(values, "DB_USER").trim());
+        // Não remover espaços da senha: eles podem fazer parte da credencial.
         properties.setProperty("password", requiredValue(values, "DB_PASSWORD"));
         properties.setProperty("connectTimeout", "10");
         return properties;
