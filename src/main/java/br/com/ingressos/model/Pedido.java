@@ -12,7 +12,7 @@ public record Pedido(long pedidoId, int status, BigDecimal valorTotal, Instant e
                        BigDecimal precoUnitario, BigDecimal subtotal) { }
 
     public record Ingresso(long ingressoId, long tipoIngressoId, String codigo, boolean utilizado) { }
-    
+
     public record Pagamento(long pagamentoId, int formaPagamento, int status) { }
 
     public Pedido {

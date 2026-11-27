@@ -10,7 +10,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <% if (Boolean.TRUE.equals(autenticado)) { %>
-        <meta http-equiv="refresh" content="3;url=${pageContext.request.contextPath}/">
+        <meta http-equiv="refresh" content="3;url=${pageContext.request.contextPath}/eventos">
     <% } %>
     <title>Entrar | Sistema de Ingressos</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/auth.css">

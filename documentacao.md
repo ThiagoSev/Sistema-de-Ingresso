@@ -19,9 +19,10 @@ no servidor; o `state` e o `nonce` são aleatórios e de uso único. Contas loca
 com o mesmo e-mail não são vinculadas automaticamente. Para banco existente,
 aplique `database/migrations/002_login_google.sql`; `banco.sql` já inclui as
 alterações para uma instalação nova.
-Catálogo, calendário e as demais telas continuam sob responsabilidade dos integrantes
-dessas funcionalidades. A API de compra exige uma sessão autenticada; não há endpoint
-público para escolher um usuário.
+O catálogo de eventos (`/eventos`), a API pública de leitura (`/api/eventos`) e o
+calendário pessoal (`/calendario`) estão integrados às telas de compra e autenticação.
+A API de compra exige uma sessão autenticada; não há endpoint público para escolher
+um usuário.
 
 ## 2. Configuração e execução
 
@@ -83,8 +84,9 @@ com o caminho absoluto do `.env` no ambiente do Tomcat, ou usar a opção JVM
 A ordem é: propriedade JVM → `APP_ENV_FILE` → `.env` no diretório de execução.
 
 Não há Maven Wrapper ou servidor embutido. O Cargo gerencia uma instalação local
-do Tomcat e sua configuração em `target/cargo/`. A raiz do contexto pode retornar 404,
-pois não há página inicial. `/meu-carrinho` abre a tela sem exigir login.
+do Tomcat e sua configuração em `target/cargo/`. A raiz do contexto redireciona para `/eventos`. O cabeçalho compartilhado permite
+navegar entre catálogo, calendário e carrinho. `/meu-carrinho` abre a tela sem exigir
+login; a inclusão e a alteração de reservas exigem uma sessão autenticada.
 `GET /carrinho` sem login retorna um carrinho vazio em JSON, sem consultar o banco.
 As JSPs em `WEB-INF` não são acessíveis diretamente.
 
@@ -138,6 +140,20 @@ A API obtém a identidade exclusivamente da sessão; não aceita `usuarioId` no 
 No logout por POST em `/logout`, a sessão é invalidada após validar o token CSRF.
 As reservas ficam no banco até remoção, cancelamento
 do pedido ou expiração; novo login do mesmo usuário pode recuperá-las.
+
+### Calendário pessoal
+
+`GET /calendario` exige uma sessão autenticada e lê o ID pelo mesmo atributo
+`SessaoHttp.USUARIO_ID` (`usuarioId`) utilizado pelo login. O parâmetro opcional
+`mes=yyyy-MM` navega entre o mês atual e o mês do último evento futuro. A tela
+mensal é montada no servidor e mostra eventos de ingressos emitidos para o usuário,
+com pedidos pagos e eventos publicados ainda não encerrados. Datas são apresentadas
+no fuso `America/Sao_Paulo`. Os botões do calendário levam ao catálogo `/eventos`,
+e os links dos dias rolam até o cartão do evento na lista de próximos eventos.
+
+O catálogo `/eventos` carrega seus dados de `/api/eventos`; a seleção de um tipo de
+ingresso usa `assets/js/compra-api.js` e, após adicionar, leva à tela `/meu-carrinho`.
+O cabeçalho compartilhado oferece navegação para Eventos, Calendário e Meu carrinho.
 O cookie de sessão é HttpOnly e a aplicação usa somente cookies para rastrear sessões.
 
 ## 5. Método para a tela de eventos

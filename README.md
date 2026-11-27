@@ -3,8 +3,8 @@
 Aplicação Java Web para eventos e venda de ingressos. O projeto usa Java 17, Maven,
 Tomcat 10.1, JSP e PostgreSQL.
 
-Este README também registra a parte de autenticação entregue para o grupo: cadastro
-e login local, autenticação com Google, telas de acesso e uma página inicial provisória.
+O sistema reúne cadastro e login local, autenticação com Google, catálogo de eventos,
+calendário pessoal e carrinho com reservas temporárias.
 
 ## Como executar no IntelliJ
 
@@ -17,10 +17,10 @@ e login local, autenticação com Google, telas de acesso e uma página inicial 
 5. No IntelliJ, execute a configuração Tomcat **Sistema de Ingressos**. O artefato
    `sistema-ingressos:war exploded` é publicado com o contexto `/sistema-ingressos`.
 
-O IntelliJ abre `/sistema-ingressos/login`. A raiz `/sistema-ingressos/` é a página
-inicial temporária. Depois de autenticar, a confirmação aparece por três segundos e
-o navegador segue para essa raiz. Quando a home definitiva estiver pronta, substitua
-`src/main/webapp/index.jsp`; o destino dos fluxos de autenticação continua sendo `/`.
+O IntelliJ abre `/sistema-ingressos/login`. A raiz `/sistema-ingressos/` redireciona
+para o catálogo de eventos. Depois de autenticar, a confirmação aparece por três
+segundos e o navegador segue para `/eventos`. O cabeçalho compartilhado conecta as
+páginas de Eventos, Calendário e Meu carrinho.
 
 ## Configuração local
 
@@ -84,6 +84,10 @@ Isso evita associar identidades sem uma etapa explícita de vinculação.
 | Arquivo | Responsabilidade |
 | --- | --- |
 | `src/main/java/br/com/ingressos/controller/AutenticacaoServlet.java` | Rotas, formulários, CSRF, mensagens e fluxo local |
+| `src/main/java/br/com/ingressos/controller/EventoServlet.java` | Página do catálogo e API JSON de eventos |
+| `src/main/java/br/com/ingressos/dao/EventoDAO.java` | Consulta de eventos e ingressos disponíveis |
+| `src/main/java/br/com/ingressos/controller/CalendarioServlet.java` | Página pessoal dos eventos comprados |
+| `src/main/java/br/com/ingressos/service/CalendarioService.java` | Montagem do calendário e navegação mensal |
 | `src/main/java/br/com/ingressos/controller/GoogleOAuthServlet.java` | Início e callback OAuth do Google |
 | `src/main/java/br/com/ingressos/controller/SessaoHttp.java` | Sessão autenticada e proteção CSRF |
 | `src/main/java/br/com/ingressos/service/AutenticacaoService.java` | Regras de negócio do cadastro e autenticação |
@@ -94,7 +98,7 @@ Isso evita associar identidades sem uma etapa explícita de vinculação.
 | `src/main/webapp/WEB-INF/views/login.jsp` | Tela de login e confirmação de autenticação |
 | `src/main/webapp/WEB-INF/views/cadastro.jsp` | Tela de cadastro |
 | `src/main/webapp/assets/css/auth.css` | Layout responsivo e identidade visual das telas de acesso |
-| `src/main/webapp/index.jsp` | Mock temporário da home |
+| `src/main/webapp/index.jsp` | Redirecionamento da raiz para o catálogo de eventos |
 | `banco.sql` | Esquema completo para banco novo |
 | `database/migrations/002_login_google.sql` | Ajustes para suportar usuários Google em banco existente |
 | `.envexample` | Modelo local das variáveis de ambiente |
@@ -118,3 +122,12 @@ Para gerar o WAR pela linha de comando, use `mvn package`. Os testes Java rodam 
 `mvn test`; testes de integração PostgreSQL precisam de um banco de teste exclusivo.
 O módulo JavaScript pode ser testado com
 `node --test src/test/js/compra-api.test.mjs`.
+
+## Navegação das telas
+
+- `/` redireciona para `/eventos` (catálogo).
+- `/eventos` exibe o catálogo; `/api/eventos` fornece os eventos e tipos disponíveis.
+- `/calendario` exibe os eventos futuros vinculados aos ingressos do usuário autenticado.
+- `/meu-carrinho` exibe a página visual do carrinho; `/carrinho` é a API JSON e não deve ser usada como destino de links de navegação.
+
+O cabeçalho compartilhado define os links para Eventos, Calendário e Meu carrinho. O login grava o ID do usuário em `SessaoHttp.USUARIO_ID` (`usuarioId`), que também é o contrato utilizado pelo calendário.

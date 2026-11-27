@@ -16,15 +16,11 @@
         <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
         <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     </svg>
-    <header class="site-header">
-        <div class="header-inner">
-            <a class="brand" href="${pageContext.request.contextPath}/" aria-label="Ingressos, início"><span class="brand-icon"><svg class="icon"><use href="#ticket"/></svg></span>ingressos<span class="brand-dot">.</span></a>
-            <span class="header-label">Seu próximo momento começa aqui</span>
-            <span class="cart-pill"><svg class="icon"><use href="#ticket"/></svg> Meu carrinho</span>
-        </div>
-    </header>
+    <jsp:include page="/WEB-INF/views/components/header.jsp">
+        <jsp:param name="ativo" value="carrinho" />
+    </jsp:include>
     <main class="container">
-        <a class="back-link" href="${pageContext.request.contextPath}/"><span aria-hidden="true">←</span> Continuar explorando</a>
+        <a class="back-link" href="${pageContext.request.contextPath}/eventos"><span aria-hidden="true">←</span> Continuar explorando</a>
         <div class="page-heading"><p class="eyebrow">QUASE LÁ</p><h1>Meu carrinho<span>.</span></h1><p>Confira seus ingressos e prepare-se para viver bons momentos.</p></div>
         <div id="mensagem" class="message" role="status" aria-live="polite" hidden></div>
         <div class="cart-layout">

@@ -38,7 +38,7 @@ function placeholder(titulo, descricao, explorar = false) {
     if (explorar) {
         const link = document.createElement("a");
         link.className = "button button-secondary";
-        link.href = `${contextPath}/`;
+        link.href = `${contextPath}/eventos`;
         link.textContent = "Explorar eventos →";
         bloco.append(link);
     }

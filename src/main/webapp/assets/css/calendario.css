@@ -1,0 +1,535 @@
+.cal-pagina {
+    --cal-fundo: #f8faff;
+    --cal-superficie: #ffffff;
+    --cal-tinta: #0f172a;
+    --cal-tinta-suave: #64748b;
+    --cal-tinta-apagada: #94a3b8;
+    --cal-borda: #e2e8f0;
+    --cal-primaria: #2563eb;
+    --cal-primaria-escura: #1d4ed8;
+    --cal-primaria-suave: #eff6ff;
+    --cal-destaque: #2563eb;
+    --cal-sombra: 0 10px 25px -5px rgba(15, 23, 42, 0.04), 0 8px 10px -6px rgba(15, 23, 42, 0.02);
+    --cal-canhoto: 6.25rem;
+
+    background: var(--cal-fundo);
+    color: var(--cal-tinta);
+    font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+        "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+    padding: clamp(1.25rem, 4vw, 3rem) 1rem 4rem;
+}
+
+.cal-pagina *,
+.cal-pagina *::before,
+.cal-pagina *::after {
+    box-sizing: border-box;
+}
+
+.cal-conteudo {
+    max-width: 76rem;
+    margin: 0 auto;
+}
+
+.cal-pagina a:focus-visible {
+    outline: 3px solid var(--cal-primaria);
+    outline-offset: 2px;
+}
+
+.cal-oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.cal-titulo {
+    margin: 0 0 1.5rem;
+    color: var(--cal-tinta);
+    font-size: clamp(1.75rem, 1.25rem + 2vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
+
+/* Ponto azul característico do título ("Meu carrinho.") caso use <span> ou ::after */
+.cal-titulo span {
+    color: var(--cal-primaria);
+}
+
+/* ---------- Layout ---------- */
+
+.cal-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+}
+
+/* ---------- Botões e avisos ---------- */
+
+.cal-botao {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1.35rem;
+    border-radius: 0.75rem;
+    background: var(--cal-primaria-suave);
+    color: var(--cal-primaria);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cal-botao:hover {
+    background: var(--cal-primaria);
+    color: #ffffff;
+}
+
+.cal-aviso,
+.cal-vazio {
+    padding: 2rem;
+    border: 1px solid var(--cal-borda);
+    border-radius: 1.25rem;
+    background: var(--cal-superficie);
+    box-shadow: var(--cal-sombra);
+}
+
+.cal-aviso {
+    border-left: 4px solid var(--cal-primaria);
+}
+
+.cal-aviso p,
+.cal-vazio p {
+    margin: 0 0 1.25rem;
+    color: var(--cal-tinta-suave);
+}
+
+.cal-vazio__titulo {
+    color: var(--cal-tinta);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+/* ---------- Mês ---------- */
+
+.cal-mes {
+    padding: 1.5rem;
+    border: 1px solid var(--cal-borda);
+    border-radius: 1.25rem;
+    background: var(--cal-superficie);
+    box-shadow: var(--cal-sombra);
+}
+
+.cal-mes__topo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.cal-mes__titulo {
+    margin: 0;
+    color: var(--cal-tinta);
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.cal-mes__resumo {
+    margin: 0.2rem 0 0;
+    color: var(--cal-tinta-suave);
+    font-size: 0.9375rem;
+}
+
+.cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.cal-nav__hoje {
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: var(--cal-primaria-suave);
+    color: var(--cal-primaria);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cal-nav__hoje:hover {
+    background: var(--cal-primaria);
+    color: #ffffff;
+}
+
+.cal-nav__seta {
+    display: inline-grid;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border: 1px solid var(--cal-borda);
+    border-radius: 0.65rem;
+    background: var(--cal-superficie);
+    color: var(--cal-tinta-suave);
+    transition: all 0.15s ease;
+}
+
+a.cal-nav__seta:hover {
+    border-color: var(--cal-primaria-suave);
+    background: var(--cal-primaria-suave);
+    color: var(--cal-primaria);
+}
+
+.cal-nav__seta--inativa {
+    color: var(--cal-tinta-apagada);
+    opacity: 0.45;
+}
+
+/* ---------- Grade ---------- */
+
+.cal-grade {
+    width: 100%;
+    margin-top: 1.25rem;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.cal-grade th {
+    padding: 0.5rem 0.4rem 0.7rem;
+    color: var(--cal-tinta-suave);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+}
+
+.cal-grade abbr {
+    text-decoration: none;
+}
+
+.cal-dia {
+    height: 6.75rem;
+    padding: 0.45rem;
+    border-top: 1px solid var(--cal-borda);
+    vertical-align: top;
+}
+
+.cal-dia + .cal-dia {
+    border-left: 1px solid var(--cal-borda);
+}
+
+.cal-dia--fora {
+    background: #f8fafc;
+}
+
+.cal-dia__numero {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.cal-dia--fora .cal-dia__numero {
+    color: var(--cal-tinta-apagada);
+    font-weight: 400;
+}
+
+.cal-dia--hoje .cal-dia__numero {
+    background: var(--cal-primaria);
+    color: #ffffff;
+}
+
+.cal-dia__eventos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cal-dia__eventos > li {
+    min-width: 0;
+}
+
+.cal-chip {
+    position: relative;
+    display: block;
+    padding: 0.2rem 0.45rem;
+    overflow: hidden;
+    border-radius: 0.4rem;
+    background: var(--cal-primaria-suave);
+    color: var(--cal-primaria);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cal-chip:hover {
+    background: var(--cal-primaria);
+    color: #ffffff;
+}
+
+.cal-dia__mais {
+    padding-left: 0.25rem;
+    color: var(--cal-tinta-suave);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+/* ---------- Próximos eventos: canhotos de ingresso ---------- */
+
+.cal-proximos__titulo {
+    margin: 0 0 1rem;
+    color: var(--cal-tinta);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.cal-lista {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cal-ingresso {
+    --cal-picote: calc(var(--cal-canhoto) + 1px);
+
+    display: grid;
+    grid-template-columns: var(--cal-canhoto) minmax(0, 1fr);
+    border: 1px solid var(--cal-borda);
+    border-radius: 1.15rem;
+    background: var(--cal-superficie);
+    box-shadow: var(--cal-sombra);
+    scroll-margin-top: 1.5rem;
+    -webkit-mask:
+        radial-gradient(circle at var(--cal-picote) 0, transparent 0.5rem, #000 calc(0.5rem + 0.5px)) top / 100% 51% no-repeat,
+        radial-gradient(circle at var(--cal-picote) 100%, transparent 0.5rem, #000 calc(0.5rem + 0.5px)) bottom / 100% 51% no-repeat;
+    mask:
+        radial-gradient(circle at var(--cal-picote) 0, transparent 0.5rem, #000 calc(0.5rem + 0.5px)) top / 100% 51% no-repeat,
+        radial-gradient(circle at var(--cal-picote) 100%, transparent 0.5rem, #000 calc(0.5rem + 0.5px)) bottom / 100% 51% no-repeat;
+}
+
+/* Destino do link de um evento na grade (#evento-ID). */
+.cal-ingresso:target {
+    border-color: var(--cal-primaria);
+    background: var(--cal-primaria-suave);
+}
+
+.cal-ingresso__canhoto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    padding: 1rem 0.5rem;
+    border-radius: 1.05rem 0 0 1.05rem;
+    background: var(--cal-primaria-suave);
+    color: var(--cal-primaria);
+    text-align: center;
+}
+
+.cal-ingresso--agora .cal-ingresso__canhoto {
+    background: var(--cal-primaria);
+    color: #ffffff;
+}
+
+.cal-ingresso__dia {
+    font-size: 2.15rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.cal-ingresso__mes {
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.cal-ingresso__quando {
+    margin-top: 0.6rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.12);
+    color: var(--cal-primaria);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cal-ingresso--agora .cal-ingresso__quando {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.cal-ingresso__corpo {
+    min-width: 0;
+    padding: 1.1rem 1.25rem;
+    border-left: 1.5px dashed var(--cal-borda);
+}
+
+.cal-ingresso__nome {
+    margin: 0 0 0.25rem;
+    color: var(--cal-tinta);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.cal-ingresso__corpo p {
+    margin: 0;
+}
+
+.cal-ingresso__quando-detalhe {
+    color: var(--cal-tinta);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.cal-ingresso__local {
+    color: var(--cal-tinta-suave);
+    font-size: 0.875rem;
+}
+
+.cal-ingresso__tipos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cal-ingresso__tipos li {
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: var(--cal-primaria-suave);
+    color: var(--cal-primaria);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.cal-ingresso__classificacao {
+    margin-top: 0.6rem;
+    color: var(--cal-tinta-suave);
+    font-size: 0.8125rem;
+}
+
+/* ---------- Telas menores ---------- */
+
+@media (min-width: 64.01rem) {
+    .cal-mes {
+        position: sticky;
+        top: 1rem;
+    }
+}
+
+@media (max-width: 64rem) {
+    .cal-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 40rem) {
+    .cal-pagina {
+        --cal-canhoto: 5.5rem;
+    }
+
+    .cal-mes {
+        padding: 0.85rem;
+    }
+
+    .cal-mes__titulo {
+        font-size: 1.25rem;
+    }
+
+    .cal-ingresso__canhoto {
+        padding-inline: 0.25rem;
+    }
+
+    .cal-ingresso__quando {
+        padding-inline: 0.4rem;
+        font-size: 0.6875rem;
+    }
+
+    .cal-grade th {
+        padding-inline: 0;
+        text-align: center;
+    }
+
+    .cal-dia {
+        height: 3.75rem;
+        padding: 0.25rem 0.1rem;
+        text-align: center;
+    }
+
+    .cal-dia__eventos {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.3rem;
+        margin-top: 0.1rem;
+    }
+
+    .cal-chip {
+        width: 0.5rem;
+        height: 0.5rem;
+        padding: 0;
+        overflow: visible;
+        border-radius: 50%;
+        background: var(--cal-primaria);
+    }
+
+    .cal-chip::after {
+        content: "";
+        position: absolute;
+        inset: -0.6rem;
+    }
+
+    .cal-chip__nome {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    .cal-dia__mais {
+        padding-left: 0;
+        font-size: 0.6875rem;
+    }
+
+    .cal-ingresso__dia {
+        font-size: 1.75rem;
+    }
+
+    .cal-ingresso__corpo {
+        padding: 0.9rem 1rem;
+    }
+}
