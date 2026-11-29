@@ -7,6 +7,64 @@ const { criarApiCompra } = await import(`data:text/javascript;base64,${Buffer.fr
 const fetchOriginal = globalThis.fetch;
 afterEach(() => { globalThis.fetch = fetchOriginal; });
 
+test("novo clique apos respostas perdidas recupera a reserva sem somar ingressos", async () => {
+    const confirmadas = new Map();
+    let quantidadeReservada = 0;
+    let chamadas = 0;
+    globalThis.fetch = async (url, opcoes) => {
+        if (url.endsWith("/csrf")) return Response.json({ csrfToken: "csrf" });
+        const chave = opcoes.headers["Idempotency-Key"];
+        if (!confirmadas.has(chave)) {
+            quantidadeReservada += JSON.parse(opcoes.body).quantidade;
+            confirmadas.set(chave, { quantidadeReservada });
+        }
+        if (++chamadas <= 2) throw new TypeError("Resposta perdida após o commit");
+        return Response.json(confirmadas.get(chave));
+    };
+    const api = criarApiCompra();
+    await assert.rejects(api.adicionarAoCarrinho(1, 2), TypeError);
+    assert.equal((await api.adicionarAoCarrinho(1, 2)).quantidadeReservada, 2);
+    assert.equal(quantidadeReservada, 2);
+    assert.equal(confirmadas.size, 1);
+    // Depois da confirmação, a mesma quantidade pode ser adicionada intencionalmente.
+    await api.adicionarAoCarrinho(1, 2);
+    assert.equal(quantidadeReservada, 4);
+    assert.equal(confirmadas.size, 2);
+});
+
+test("preserva a chave apos erro 503 ou resposta JSON invalida", async () => {
+    for (const respostaIncerta of [
+        () => Response.json({ mensagem: "Indisponível" }, { status: 503 }),
+        () => new Response("{", { headers: { "Content-Type": "application/json" } })
+    ]) {
+        const chaves = [];
+        globalThis.fetch = async (url, opcoes) => {
+            if (url.endsWith("/csrf")) return Response.json({ csrfToken: "csrf" });
+            chaves.push(opcoes.headers["Idempotency-Key"]);
+            return chaves.length === 1 ? respostaIncerta() : Response.json({});
+        };
+        const api = criarApiCompra();
+        await assert.rejects(api.adicionarAoCarrinho(1, 1));
+        await api.adicionarAoCarrinho(1, 1);
+        assert.equal(chaves[0], chaves[1]);
+    }
+});
+
+test("libera nova chave quando o servidor rejeita definitivamente a adicao", async () => {
+    const chaves = [];
+    globalThis.fetch = async (url, opcoes) => {
+        if (url.endsWith("/csrf")) return Response.json({ csrfToken: "csrf" });
+        chaves.push(opcoes.headers["Idempotency-Key"]);
+        return chaves.length === 1
+            ? Response.json({ codigo: "ESTOQUE_INSUFICIENTE" }, { status: 409 })
+            : Response.json({});
+    };
+    const api = criarApiCompra();
+    await assert.rejects(api.adicionarAoCarrinho(1, 1));
+    await api.adicionarAoCarrinho(1, 1);
+    assert.notEqual(chaves[0], chaves[1]);
+});
+
 test("repete falha de rede mantendo corpo, chave e token", async () => {
     const chamadas = [];
     let falhou = false;

@@ -2,6 +2,7 @@
 export function criarApiCompra(contextPath = "") {
     const base = contextPath.replace(/\/$/, "");
     let csrfToken;
+    const adicoesPendentes = new Map();
 
     async function lerResposta(response) {
         const dados = await response.json();
@@ -42,9 +43,27 @@ export function criarApiCompra(contextPath = "") {
         }
     }
 
+    async function adicionarAoCarrinho(tipoIngressoId, quantidade, chave) {
+        if (chave !== undefined) {
+            return chamar("/carrinho/itens", "POST", { tipoIngressoId, quantidade }, chave);
+        }
+        const operacao = JSON.stringify({ tipoIngressoId, quantidade });
+        if (!adicoesPendentes.has(operacao)) adicoesPendentes.set(operacao, crypto.randomUUID());
+        try {
+            const resultado = await chamar("/carrinho/itens", "POST",
+                { tipoIngressoId, quantidade }, adicoesPendentes.get(operacao));
+            adicoesPendentes.delete(operacao);
+            return resultado;
+        } catch (erro) {
+            // Rede, JSON interrompido e erros 5xx não confirmam se houve commit.
+            // Um novo clique deve consultar a mesma operação idempotente.
+            if (erro.status >= 400 && erro.status < 500) adicoesPendentes.delete(operacao);
+            throw erro;
+        }
+    }
+
     return {
-        adicionarAoCarrinho: (tipoIngressoId, quantidade, chave = crypto.randomUUID()) =>
-            chamar("/carrinho/itens", "POST", { tipoIngressoId, quantidade }, chave),
+        adicionarAoCarrinho,
         consultarCarrinho: () => chamar("/carrinho"),
         alterarQuantidade: (reservaId, quantidade) => chamar(`/carrinho/itens/${reservaId}`, "PUT", { quantidade }),
         removerItem: reservaId => chamar(`/carrinho/itens/${reservaId}`, "DELETE"),
