@@ -1,11 +1,10 @@
 import { criarApiCompra } from "./compra-api.js";
+import { formatarInicioEvento } from "./datas-evento.js";
 
 const contexto = document.body.dataset.contextPath || "";
 const apiCompra = criarApiCompra(contexto);
 const $ = id => document.getElementById(id);
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const formatoData = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" });
-const formatoHora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const simbolos = ["♫", "▻", "✳", "✦"];
 let eventos = [];
 
@@ -17,11 +16,9 @@ function elemento(tag, classe, texto) {
 }
 
 function dadosEvento(evento) {
-    const inicio = new Date(evento.inicio);
     const cidade = [evento.cidade, evento.estado].filter(Boolean).join(" – ");
     return {
-        data: formatoData.format(inicio),
-        hora: formatoHora.format(inicio),
+        ...formatarInicioEvento(evento.inicio),
         local: cidade || "Local a confirmar",
         arte: `art-${((evento.id - 1) % simbolos.length) + 1}`,
         simbolo: simbolos[(evento.id - 1) % simbolos.length]
