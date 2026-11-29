@@ -8,13 +8,6 @@ button:disabled { cursor: default; opacity: .45; }
 [hidden] { display: none !important; }
 .icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
 .icon { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.site-header { background: white; border-bottom: 1px solid var(--line); }
-.header-inner { max-width: 1160px; min-height: 88px; margin: auto; padding: 16px 32px; display: flex; align-items: center; gap: 28px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 25px; font-weight: 750; letter-spacing: -1px; }
-.brand-icon { display: grid; place-items: center; background: var(--blue); color: white; width: 36px; height: 36px; border-radius: 11px; transform: rotate(-8deg); }
-.brand-dot { color: var(--blue); margin-left: -10px; }
-.header-label { color: var(--muted); font-size: 12px; border-left: 1px solid var(--line); padding-left: 28px; }
-.cart-pill { margin-left: auto; display: flex; align-items: center; gap: 8px; color: #2255b8; background: #eef4ff; border-radius: 24px; padding: 10px 16px; font-size: 12px; font-weight: 600; }
 .container { max-width: 1160px; margin: auto; padding: 34px 32px 0; min-height: calc(100vh - 170px); }
 .back-link { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .back-link:hover { color: var(--blue); }
@@ -77,5 +70,5 @@ h3 { margin: 8px 0; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; 
 .site-footer { max-width: 1096px; margin: auto; border-top: 1px solid var(--line); padding: 23px 0; display: flex; justify-content: space-between; gap: 16px; color: #8491a6; font-size: 11px; }
 .site-footer span:first-child { font-size: 16px; font-weight: 700; letter-spacing: -.5px; color: #62748f; }
 @media (max-width: 960px) { .cart-layout { grid-template-columns: minmax(0, 1fr) 290px; gap: 20px; } .ticket-card { flex-wrap: wrap; padding: 18px; gap: 14px; } .ticket-actions { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; border-top: 1px solid var(--line); padding-top: 14px; } .site-footer { margin: 0 32px; } }
-@media (max-width: 720px) { .header-inner { padding: 16px 20px; min-height: 76px; } .header-label, .section-note { display: none; } .cart-pill { padding: 9px 12px; font-size: 11px; } .container { padding: 25px 20px 0; } .page-heading { margin-top: 30px; } .cart-layout { grid-template-columns: 1fr; gap: 24px; } .ticket-card { flex-wrap: nowrap; } .ticket-actions { flex-direction: column; width: auto; border: 0; padding: 0; } .ticket-art { width: 78px; min-height: 105px; } .ticket-art > span { font-size: 5px; } .ticket-label { font-size: 7px; } h3 { font-size: 15px; } .summary { padding: 24px 24px 0; } .bottom-note { margin: 34px 0; font-size: 10px; } .site-footer { margin: 0 20px; } }
-@media (max-width: 420px) { .ticket-card { flex-wrap: wrap; } .ticket-actions { flex-direction: row; width: 100%; border-top: 1px solid var(--line); padding-top: 14px; } .brand { font-size: 22px; } }
+@media (max-width: 720px) { .section-note { display: none; } .container { padding: 25px 20px 0; } .page-heading { margin-top: 30px; } .cart-layout { grid-template-columns: 1fr; gap: 24px; } .ticket-card { flex-wrap: nowrap; } .ticket-actions { flex-direction: column; width: auto; border: 0; padding: 0; } .ticket-art { width: 78px; min-height: 105px; } .ticket-art > span { font-size: 5px; } .ticket-label { font-size: 7px; } h3 { font-size: 15px; } .summary { padding: 24px 24px 0; } .bottom-note { margin: 34px 0; font-size: 10px; } .site-footer { margin: 0 20px; } }
+@media (max-width: 420px) { .ticket-card { flex-wrap: wrap; } .ticket-actions { flex-direction: row; width: 100%; border-top: 1px solid var(--line); padding-top: 14px; } }
