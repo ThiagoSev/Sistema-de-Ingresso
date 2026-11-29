@@ -67,6 +67,11 @@ public abstract class ApiServlet extends HttpServlet {
     }
 
     protected static JsonObject corpo(HttpServletRequest request, String... campos) throws IOException {
+        return corpo(request, Set.of(campos), Set.of());
+    }
+
+    protected static JsonObject corpo(HttpServletRequest request, Set<String> obrigatorios,
+                                      Set<String> opcionais) throws IOException {
         String contentType = request.getContentType();
         if (contentType == null || !contentType.split(";", 2)[0].trim().equalsIgnoreCase("application/json")) {
             throw new RegraNegocioException(415, "FORMATO_INVALIDO", "Envie o corpo como application/json.");
@@ -83,8 +88,9 @@ public abstract class ApiServlet extends HttpServlet {
         JsonObject objeto;
         try { objeto = Json.GSON.fromJson(new String(dados, 0, tamanho), JsonObject.class); }
         catch (JsonParseException exception) { throw invalido("JSON inválido."); }
-        if (objeto == null || !objeto.keySet().equals(Set.of(campos))) {
-            throw invalido("Informe exatamente os campos: " + String.join(", ", campos) + ".");
+        if (objeto == null || !objeto.keySet().containsAll(obrigatorios)
+                || objeto.keySet().stream().anyMatch(campo -> !obrigatorios.contains(campo) && !opcionais.contains(campo))) {
+            throw invalido("Informe exatamente os campos: " + String.join(", ", obrigatorios) + ".");
         }
         return objeto;
     }

@@ -22,11 +22,11 @@ public class CalendarioDAO {
 
     // Códigos de status definidos nos comentários de banco.sql.
     private static final int EVENTO_PUBLICADO = 2;
-    private static final int PEDIDO_PAGO = 2;
+    private static final int PEDIDO_CONCLUIDO = 2;
 
     /**
      * Uma linha por evento e tipo de ingresso. Considera somente ingressos que
-     * pertencem ao usuário (id_dono), de pedidos pagos, para eventos publicados
+     * pertencem ao usuário (id_dono), de pedidos concluídos, para eventos publicados
      * que ainda não terminaram (sem data de fim, vale a data de início).
      * Os campos de evento/endereco/tipo_ingresso dependem das chaves primárias
      * agrupadas, o que o PostgreSQL aceita sem repeti-los no GROUP BY.
@@ -62,7 +62,7 @@ public class CalendarioDAO {
         try (Connection connection = DatabaseConfig.getConnection();
              PreparedStatement statement = connection.prepareStatement(SQL_EVENTOS_FUTUROS)) {
             statement.setLong(1, idUsuario);
-            statement.setInt(2, PEDIDO_PAGO);
+            statement.setInt(2, PEDIDO_CONCLUIDO);
             statement.setInt(3, EVENTO_PUBLICADO);
             statement.setObject(4, agora);
 

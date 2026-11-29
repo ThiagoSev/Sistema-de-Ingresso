@@ -8,6 +8,50 @@ import java.time.Duration;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ApiServletTest {
+    @Test
+    void finalizacaoAceitaContratoAtualEFormaDePagamentoLegadaSemUsaLa() throws Exception {
+        var servlet = new PedidoServlet(new br.com.ingressos.service.PedidoService() {
+            @Override public br.com.ingressos.model.Pedido finalizar(long usuarioId,
+                    java.math.BigDecimal total, java.util.UUID chave) {
+                assertEquals(1, usuarioId);
+                assertEquals(0, new java.math.BigDecimal("25").compareTo(total));
+                assertNotNull(chave);
+                return new br.com.ingressos.model.Pedido(1, 2, total, java.time.Instant.now(),
+                        java.util.List.of(), java.util.List.of(), null, false, null);
+            }
+        });
+        for (String corpo : new String[]{"{\"totalEsperado\":25}",
+                "{\"totalEsperado\":25,\"formaPagamento\":1}"}) {
+            var troca = new HttpTroca("POST", "", corpo, true, true);
+            troca.chamar(servlet);
+            assertEquals(200, troca.status);
+            assertTrue(troca.texto.toString().contains("\"status\":2"));
+            assertTrue(troca.texto.toString().contains("\"pagamentoSimulado\":false"));
+        }
+    }
+
+    @Test
+    void compatibilidadeDoPedidoNaoAceitaCamposArbitrariosNemTotalAusente() throws Exception {
+        for (String corpo : new String[]{"{\"formaPagamento\":1}",
+                "{\"totalEsperado\":25,\"usuarioId\":2}",
+                "{\"totalEsperado\":25,\"formaPagamento\":1,\"status\":2}"}) {
+            var troca = new HttpTroca("POST", "", corpo, true, true);
+            troca.chamar(new PedidoServlet());
+            assertEquals(400, troca.status);
+        }
+    }
+
+    @Test
+    void rotasDePagamentoSimuladoEQrNaoEstaoDisponiveis() throws Exception {
+        var servlet = new PedidoServlet();
+        var pagamento = new HttpTroca("POST", "/1/pagamento-simulado", "{\"resultado\":\"APROVADO\"}", true, true);
+        pagamento.chamar(servlet);
+        assertEquals(404, pagamento.status);
+        var qr = new HttpTroca("GET", "/1/qrcode", "", true, false);
+        qr.chamar(servlet);
+        assertEquals(404, qr.status);
+    }
+
     private CarrinhoServlet semBanco() {
         return new CarrinhoServlet(new CarrinhoService(() -> {
             throw new AssertionError("A requisição inválida não deve acessar o banco.");

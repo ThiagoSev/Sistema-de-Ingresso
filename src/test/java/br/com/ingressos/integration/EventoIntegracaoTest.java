@@ -3,7 +3,6 @@ package br.com.ingressos.integration;
 import br.com.ingressos.dao.EstoqueDAO;
 import br.com.ingressos.dao.EventoDAO;
 import br.com.ingressos.service.CarrinhoService;
-import br.com.ingressos.service.PagamentoService;
 import br.com.ingressos.service.PedidoService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -20,9 +19,7 @@ class EventoIntegracaoTest extends BancoIntegracao {
     void catalogoDescontaIngressosEmitidosSemContarReservaConcluidaDuasVezes() throws Exception {
         var reserva = new CarrinhoService(this::abrir, Duration.ofMinutes(15))
                 .adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
-        var pedido = new PedidoService(this::abrir)
-                .finalizar(1, reserva.totalCarrinho(), 1, UUID.randomUUID());
-        new PagamentoService(this::abrir).simular(1, pedido.pedidoId(), true);
+        new PedidoService(this::abrir).finalizar(1, reserva.totalCarrinho(), UUID.randomUUID());
         try (var connection = abrir()) {
             connection.setAutoCommit(false);
             var estoque = new EstoqueDAO();

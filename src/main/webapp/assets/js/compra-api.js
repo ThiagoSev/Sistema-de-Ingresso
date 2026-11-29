@@ -67,13 +67,10 @@ export function criarApiCompra(contextPath = "") {
         consultarCarrinho: () => chamar("/carrinho"),
         alterarQuantidade: (reservaId, quantidade) => chamar(`/carrinho/itens/${reservaId}`, "PUT", { quantidade }),
         removerItem: reservaId => chamar(`/carrinho/itens/${reservaId}`, "DELETE"),
-        finalizarPedido: (totalEsperado, formaPagamento = 1, chave = crypto.randomUUID()) =>
-            chamar("/pedidos", "POST", { totalEsperado, formaPagamento }, chave),
+        finalizarPedido: (totalEsperado, chave = crypto.randomUUID()) =>
+            chamar("/pedidos", "POST", { totalEsperado }, chave),
         consultarPedido: pedidoId => chamar(`/pedidos/${pedidoId}`),
         listarPedidos: () => chamar("/pedidos"),
-        cancelarPedido: pedidoId => chamar(`/pedidos/${pedidoId}/cancelamento`, "POST"),
-        simularPagamento: (pedidoId, resultado = "APROVADO") =>
-            chamar(`/pedidos/${pedidoId}/pagamento-simulado`, "POST", { resultado }),
-        qrCodeUrl: pedidoId => `${base}/pedidos/${encodeURIComponent(pedidoId)}/qrcode`
+        cancelarPedido: pedidoId => chamar(`/pedidos/${pedidoId}/cancelamento`, "POST")
     };
 }

@@ -1,4 +1,4 @@
-import { criarApiCompra } from "./compra-api.js";
+import { criarApiCompra } from "./compra-api.js?v=finalizacao-2";
 
 const contextPath = document.body.dataset.contextPath || "";
 const api = criarApiCompra(contextPath);
@@ -145,14 +145,14 @@ $("finalizar").addEventListener("click", async () => {
     if (ocupado || $("finalizar").disabled) return;
     ocupado = true;
     atualizarControles();
-    mensagem("Criando seu pedido…");
+    mensagem("Concluindo seu pedido…");
     try {
         // Reutiliza a chave em novas tentativas se a resposta da rede for perdida.
         chavePedido ??= crypto.randomUUID();
-        const pedido = await api.finalizarPedido(Number(carrinho.total), 1, chavePedido);
+        const pedido = await api.finalizarPedido(Number(carrinho.total), chavePedido);
         renderizar({ itens: [], total: 0 });
-        placeholder("Pedido criado!", `Pedido nº ${pedido.pedidoId}, no valor de ${moeda.format(pedido.valorTotal)}. Aguardando pagamento simulado. Nenhuma cobrança foi realizada.`, true);
-        mensagem("Seus ingressos foram vinculados ao pedido. O pagamento ainda está pendente.");
+        placeholder("Pedido concluído!", `Pedido nº ${pedido.pedidoId}. Seus ${pedido.ingressos.length} ingresso(s) foram emitidos e já aparecem no calendário. Não é necessário realizar pagamento.`, true);
+        mensagem("Pedido concluído com sucesso! Seus ingressos já estão disponíveis.");
         $("tentar-novamente").hidden = true;
         chavePedido = undefined;
     } catch (erro) {

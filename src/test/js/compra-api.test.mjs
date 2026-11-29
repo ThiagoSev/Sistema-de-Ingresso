@@ -7,6 +7,24 @@ const { criarApiCompra } = await import(`data:text/javascript;base64,${Buffer.fr
 const fetchOriginal = globalThis.fetch;
 afterEach(() => { globalThis.fetch = fetchOriginal; });
 
+test("finaliza sem forma de pagamento e repete com a mesma chave", async () => {
+    const chamadas = [];
+    globalThis.fetch = async (url, opcoes) => {
+        if (url.endsWith("/csrf")) return Response.json({ csrfToken: "csrf" });
+        chamadas.push({ url, opcoes });
+        if (chamadas.length === 1) throw new TypeError("Resposta perdida");
+        return Response.json({ pedidoId: 1, status: 2, ingressos: [{ codigo: "ingresso" }] });
+    };
+    const chave = crypto.randomUUID();
+    const pedido = await criarApiCompra("/sistema-ingressos").finalizarPedido(25, chave);
+    assert.equal(pedido.status, 2);
+    assert.equal(pedido.ingressos.length, 1);
+    assert.equal(chamadas[0].url, "/sistema-ingressos/pedidos");
+    assert.deepEqual(JSON.parse(chamadas[0].opcoes.body), { totalEsperado: 25 });
+    assert.equal(chamadas[0].opcoes.headers["Idempotency-Key"], chave);
+    assert.deepEqual(chamadas[0].opcoes, chamadas[1].opcoes);
+});
+
 test("novo clique apos respostas perdidas recupera a reserva sem somar ingressos", async () => {
     const confirmadas = new Map();
     let quantidadeReservada = 0;

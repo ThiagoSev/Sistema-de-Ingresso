@@ -3,7 +3,6 @@ package br.com.ingressos.integration;
 import br.com.ingressos.model.Pedido;
 import br.com.ingressos.service.CarrinhoService;
 import br.com.ingressos.service.ExpiracaoService;
-import br.com.ingressos.service.PagamentoService;
 import br.com.ingressos.service.PedidoService;
 import br.com.ingressos.service.RegraNegocioException;
 import org.junit.jupiter.api.Test;
@@ -23,101 +22,97 @@ import static org.junit.jupiter.api.Assertions.*;
 class PedidoIntegracaoTest extends BancoIntegracao {
     private CarrinhoService carrinho() { return new CarrinhoService(this::abrir, Duration.ofMinutes(15)); }
     private PedidoService pedidos() { return new PedidoService(this::abrir); }
-    private PagamentoService pagamentos() { return new PagamentoService(this::abrir); }
 
     private Pedido criar(long tipoId, int quantidade) throws Exception {
         var resultado = carrinho().adicionarAoCarrinho(1, tipoId, quantidade, UUID.randomUUID());
-        return pedidos().finalizar(1, resultado.totalCarrinho(), 1, UUID.randomUUID());
+        return pedidos().finalizar(1, resultado.totalCarrinho(), UUID.randomUUID());
     }
 
     @Test
-    void finalizarMantemReservaEImpedeEditarItensDoPedido() throws Exception {
+    void finalizarConcluiPedidoEEmiteIngressosSemPagamento() throws Exception {
         Pedido pedido = criar(1, 1);
-        assertEquals(1, pedido.status());
-        assertTrue(pedido.pagamentoSimulado());
-        assertTrue(pedido.ingressos().isEmpty());
+        assertEquals(2, pedido.status());
+        assertFalse(pedido.pagamentoSimulado());
+        assertNull(pedido.pagamento());
+        assertNull(pedido.qrCodeConteudo());
+        assertEquals(1, pedido.ingressos().size());
         assertTrue(carrinho().consultar(1).itens().isEmpty());
-        assertEquals(1, numero("SELECT COUNT(*) FROM reserva WHERE status = 1"));
-        assertEquals("RESERVA_EM_PEDIDO", assertThrows(RegraNegocioException.class,
-                () -> carrinho().adicionarAoCarrinho(1, 1, 1, UUID.randomUUID())).getCodigo());
+        assertEquals(2, numero("SELECT status FROM reserva"));
+        assertEquals(0, numero("SELECT COUNT(*) FROM pagamento"));
+        assertEquals(0, numero("SELECT COUNT(*) FROM notificacao_pagamento"));
+        assertEquals(1, numero("SELECT COUNT(*) FROM ingresso WHERE id_dono = 1"));
         assertThrows(RegraNegocioException.class, () -> carrinho().remover(1, pedido.itens().get(0).reservaId()));
-        assertThrows(RegraNegocioException.class, () -> carrinho().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID()));
     }
 
     @Test
-    void finalizarComMesmaChaveNaoCriaOutroPedido() throws Exception {
+    void finalizarComMesmaChaveNaoCriaOutroPedidoNemIngresso() throws Exception {
         carrinho().adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
         UUID chave = UUID.randomUUID();
-        Pedido a = pedidos().finalizar(1, new BigDecimal("25.00"), 1, chave);
-        Pedido b = pedidos().finalizar(1, new BigDecimal("25.0"), 1, chave);
+        Pedido a = pedidos().finalizar(1, new BigDecimal("25.00"), chave);
+        Pedido b = pedidos().finalizar(1, new BigDecimal("25.0"), chave);
         assertEquals(a, b);
         assertEquals(1, numero("SELECT COUNT(*) FROM pedido"));
-        assertEquals(1, numero("SELECT COUNT(*) FROM pagamento"));
+        assertEquals(2, numero("SELECT COUNT(*) FROM ingresso"));
+        assertEquals(0, numero("SELECT COUNT(*) FROM pagamento"));
+        assertEquals("CHAVE_REUTILIZADA", assertThrows(RegraNegocioException.class,
+                () -> pedidos().finalizar(1, new BigDecimal("12.50"), chave)).getCodigo());
     }
 
     @Test
-    void confirmacoesConcorrentesEmitemUmaUnicaVez() throws Exception {
-        Pedido pedido = criar(2, 2);
+    void finalizacoesConcorrentesEmitemUmaUnicaVez() throws Exception {
+        carrinho().adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
+        UUID chave = UUID.randomUUID();
         var executor = Executors.newFixedThreadPool(2);
         var largada = new CountDownLatch(1);
         try {
-            var a = executor.submit(() -> { largada.await(); return pagamentos().simular(1, pedido.pedidoId(), true); });
-            var b = executor.submit(() -> { largada.await(); return pagamentos().simular(1, pedido.pedidoId(), true); });
+            var a = executor.submit(() -> { largada.await(); return pedidos().finalizar(1, new BigDecimal("25.00"), chave); });
+            var b = executor.submit(() -> { largada.await(); return pedidos().finalizar(1, new BigDecimal("25.00"), chave); });
             largada.countDown();
-            Pedido pago = a.get(15, TimeUnit.SECONDS);
-            assertEquals(pago, b.get(15, TimeUnit.SECONDS));
-            assertEquals(2, pago.status());
-            assertEquals(2, pago.ingressos().size());
+            Pedido concluido = a.get(15, TimeUnit.SECONDS);
+            assertEquals(concluido, b.get(15, TimeUnit.SECONDS));
+            assertEquals(2, concluido.ingressos().size());
             assertEquals(2, numero("SELECT COUNT(DISTINCT codigo) FROM ingresso"));
-            assertEquals(1, numero("SELECT COUNT(*) FROM notificacao_pagamento"));
-            assertEquals(2, numero("SELECT status FROM reserva"));
+            assertEquals(1, numero("SELECT COUNT(*) FROM pedido"));
         } finally { executor.shutdownNow(); }
     }
 
     @Test
     void ingressoEmitidoContinuaOcupandoEstoqueAposReservaConcluida() throws Exception {
         Pedido pedido = criar(1, 1);
-        pagamentos().simular(1, pedido.pedidoId(), true);
         assertEquals("ESTOQUE_INSUFICIENTE", assertThrows(RegraNegocioException.class,
                 () -> carrinho().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID())).getCodigo());
-        assertThrows(RegraNegocioException.class, () -> pedidos().cancelar(1, pedido.pedidoId()));
+        assertEquals("PEDIDO_CONCLUIDO", assertThrows(RegraNegocioException.class,
+                () -> pedidos().cancelar(1, pedido.pedidoId())).getCodigo());
     }
 
     @Test
-    void recusaLiberaEstoqueSemEmitirIngresso() throws Exception {
-        Pedido pedido = criar(1, 1);
-        Pedido recusado = pagamentos().simular(1, pedido.pedidoId(), false);
-        assertEquals(3, recusado.status());
-        assertEquals(3, recusado.pagamento().status());
-        assertTrue(recusado.ingressos().isEmpty());
-        assertEquals(recusado, pagamentos().simular(1, pedido.pedidoId(), false));
-        assertDoesNotThrow(() -> carrinho().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID()));
+    void reservaConcluidaPermiteNovaCompraComEstoqueRestante() throws Exception {
+        Pedido primeiro = criar(2, 2);
+        Pedido segundo = criar(2, 1);
+        assertNotEquals(primeiro.pedidoId(), segundo.pedidoId());
+        assertEquals(3, numero("SELECT COUNT(*) FROM ingresso"));
+        assertEquals(2, numero("SELECT COUNT(*) FROM reserva WHERE status = 2"));
     }
 
     @Test
-    void cancelamentoLiberaEstoqueEProtegePropriedadeDoPedido() throws Exception {
+    void protegePropriedadeDoPedido() throws Exception {
         Pedido pedido = criar(1, 1);
         assertEquals(404, assertThrows(RegraNegocioException.class,
                 () -> pedidos().consultar(2, pedido.pedidoId())).getStatusHttp());
-        assertThrows(RegraNegocioException.class, () -> pagamentos().simular(2, pedido.pedidoId(), true));
-        assertThrows(RegraNegocioException.class, () -> pedidos().cancelar(2, pedido.pedidoId()));
-        assertEquals(3, pedidos().cancelar(1, pedido.pedidoId()).status());
-        assertEquals(4, numero("SELECT status FROM pagamento"));
-        assertDoesNotThrow(() -> carrinho().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID()));
+        assertEquals(404, assertThrows(RegraNegocioException.class,
+                () -> pedidos().cancelar(2, pedido.pedidoId())).getStatusHttp());
     }
 
     @Test
-    void pagamentoAposExpiracaoNaoEmiteIngresso() throws Exception {
-        Pedido pedido = criar(1, 1);
-        executar("UPDATE pedido SET data_hora = clock_timestamp() - INTERVAL '20 minutes', "
-                + "data_hora_expiracao = clock_timestamp() - INTERVAL '5 minutes'; "
-                + "UPDATE reserva SET data_hora_criacao = clock_timestamp() - INTERVAL '20 minutes', "
+    void reservaExpiradaNaoCriaPedidoNemEmiteIngresso() throws Exception {
+        carrinho().adicionarAoCarrinho(1, 1, 1, UUID.randomUUID());
+        executar("UPDATE reserva SET data_hora_criacao = clock_timestamp() - INTERVAL '20 minutes', "
                 + "data_hora_expiracao = clock_timestamp() - INTERVAL '5 minutes'");
-        assertThrows(RegraNegocioException.class, () -> pagamentos().simular(1, pedido.pedidoId(), true));
+        assertThrows(RegraNegocioException.class,
+                () -> pedidos().finalizar(1, new BigDecimal("10.00"), UUID.randomUUID()));
         assertEquals(0, numero("SELECT COUNT(*) FROM ingresso"));
+        assertEquals(0, numero("SELECT COUNT(*) FROM pedido"));
         new ExpiracaoService(this::abrir).executarLote();
-        assertEquals(4, pedidos().consultar(1, pedido.pedidoId()).status());
-        assertEquals(4, numero("SELECT status FROM pagamento"));
         assertDoesNotThrow(() -> carrinho().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID()));
     }
 
@@ -126,36 +121,52 @@ class PedidoIntegracaoTest extends BancoIntegracao {
         carrinho().adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
         executar("UPDATE tipo_ingresso SET preco = 15 WHERE id = 2");
         assertEquals("TOTAL_ALTERADO", assertThrows(RegraNegocioException.class,
-                () -> pedidos().finalizar(1, new BigDecimal("25.00"), 1, UUID.randomUUID())).getCodigo());
+                () -> pedidos().finalizar(1, new BigDecimal("25.00"), UUID.randomUUID())).getCodigo());
         assertEquals(0, numero("SELECT COUNT(*) FROM pedido"));
-        Pedido pedido = pedidos().finalizar(1, new BigDecimal("30.00"), 1, UUID.randomUUID());
+        Pedido pedido = pedidos().finalizar(1, new BigDecimal("30.00"), UUID.randomUUID());
         executar("UPDATE tipo_ingresso SET preco = 99 WHERE id = 2");
-        Pedido pago = pagamentos().simular(1, pedido.pedidoId(), true);
-        assertEquals(new BigDecimal("30.00"), pago.valorTotal());
-        assertEquals(new BigDecimal("15.00"), pago.itens().get(0).precoUnitario());
+        Pedido concluido = pedidos().consultar(1, pedido.pedidoId());
+        assertEquals(new BigDecimal("30.00"), concluido.valorTotal());
+        assertEquals(new BigDecimal("15.00"), concluido.itens().get(0).precoUnitario());
     }
 
     @Test
-    void falhaNaEmissaoFazRollbackDoPagamentoEDosIngressos() throws Exception {
-        Pedido pedido = criar(2, 2);
+    void falhaNaEmissaoFazRollbackDoPedidoEPreservaCarrinhoParaRepeticao() throws Exception {
+        carrinho().adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
+        UUID chave = UUID.randomUUID();
         executar("ALTER TABLE ingresso ADD CONSTRAINT teste_falha_emissao CHECK (numero_item < 2)");
         try {
-            assertThrows(SQLException.class, () -> pagamentos().simular(1, pedido.pedidoId(), true));
+            assertThrows(SQLException.class, () -> pedidos().finalizar(1, new BigDecimal("25.00"), chave));
             assertEquals(0, numero("SELECT COUNT(*) FROM ingresso"));
-            assertEquals(0, numero("SELECT COUNT(*) FROM notificacao_pagamento"));
-            assertEquals(1, numero("SELECT status FROM pagamento"));
-            assertEquals(1, numero("SELECT status FROM pedido"));
+            assertEquals(0, numero("SELECT COUNT(*) FROM pedido"));
+            assertEquals(0, numero("SELECT COUNT(*) FROM item_pedido"));
+            assertEquals(0, numero("SELECT COUNT(*) FROM operacao_idempotente WHERE operacao = 'FINALIZAR_PEDIDO'"));
             assertEquals(1, numero("SELECT status FROM reserva"));
+            assertEquals(1, carrinho().consultar(1).itens().size());
         } finally { executar("ALTER TABLE ingresso DROP CONSTRAINT teste_falha_emissao"); }
+        assertEquals(2, pedidos().finalizar(1, new BigDecimal("25.00"), chave).ingressos().size());
     }
 
     @Test
-    void pedidoComVariosTiposUsaPrimeiroPrazoDeExpiracao() throws Exception {
+    void pedidoComVariosTiposEmiteTodosOsIngressos() throws Exception {
         var a = carrinho().adicionarAoCarrinho(1, 1, 1, UUID.randomUUID());
         carrinho().adicionarAoCarrinho(1, 2, 2, UUID.randomUUID());
-        Pedido pedido = pedidos().finalizar(1, new BigDecimal("35.00"), 1, UUID.randomUUID());
+        Pedido pedido = pedidos().finalizar(1, new BigDecimal("35.00"), UUID.randomUUID());
         assertEquals(a.expiraEm(), pedido.expiraEm());
-        assertEquals(1, numero("SELECT COUNT(DISTINCT data_hora_expiracao) FROM reserva"));
-        assertEquals(3, pagamentos().simular(1, pedido.pedidoId(), true).ingressos().size());
+        assertEquals(3, pedido.ingressos().size());
+        assertEquals(2, numero("SELECT COUNT(*) FROM reserva WHERE status = 2"));
+    }
+
+    @Test
+    void pedidoConcluidoNaoExpiraNemLiberaEstoque() throws Exception {
+        Pedido pedido = criar(1, 1);
+        executar("UPDATE pedido SET data_hora = clock_timestamp() - INTERVAL '20 minutes', "
+                + "data_hora_expiracao = clock_timestamp() - INTERVAL '5 minutes'; "
+                + "UPDATE reserva SET data_hora_criacao = clock_timestamp() - INTERVAL '20 minutes', "
+                + "data_hora_expiracao = clock_timestamp() - INTERVAL '5 minutes'");
+        new ExpiracaoService(this::abrir).executarLote();
+        assertEquals(2, pedidos().consultar(1, pedido.pedidoId()).status());
+        assertEquals(1, numero("SELECT COUNT(*) FROM ingresso"));
+        assertThrows(RegraNegocioException.class, () -> carrinho().adicionarAoCarrinho(2, 1, 1, UUID.randomUUID()));
     }
 }

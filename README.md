@@ -134,8 +134,9 @@ contém essas mudanças. Para bancos anteriores, execute
 ## Outras partes do projeto
 
 O backend também inclui carrinho com reservas temporárias, controle de concorrência,
-idempotência, pedidos, pagamento simulado e emissão de ingresso com QR demonstrativo.
-As rotas de compra exigem sessão autenticada. O pagamento é apenas simulado.
+idempotência, pedidos e emissão imediata de ingressos ao finalizar o carrinho.
+As rotas de compra exigem sessão autenticada. Não há etapa de pagamento: o pedido
+é concluído e aparece no calendário assim que a finalização termina.
 
 Para gerar o WAR pela linha de comando, use `mvn package`. Os testes Java rodam com
 `mvn test`; testes de integração PostgreSQL precisam de um banco de teste exclusivo.

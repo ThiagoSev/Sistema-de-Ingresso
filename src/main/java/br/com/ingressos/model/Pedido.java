@@ -18,7 +18,7 @@ public record Pedido(long pedidoId, int status, BigDecimal valorTotal, Instant e
     public Pedido {
         itens = List.copyOf(itens);
         ingressos = List.copyOf(ingressos);
-        pagamentoSimulado = true;
-        qrCodeConteudo = "DEMONSTRACAO_SEM_VALOR_FINANCEIRO|PEDIDO=" + pedidoId;
+        pagamentoSimulado = pagamento != null;
+        qrCodeConteudo = pagamentoSimulado ? "DEMONSTRACAO_SEM_VALOR_FINANCEIRO|PEDIDO=" + pedidoId : null;
     }
 }

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Meu carrinho | Ingressos</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/carrinho.css">
-    <script type="module" src="${pageContext.request.contextPath}/assets/js/carrinho.js"></script>
+    <script type="module" src="${pageContext.request.contextPath}/assets/js/carrinho.js?v=finalizacao-2"></script>
 </head>
 <body data-context-path="${pageContext.request.contextPath}">
     <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -36,7 +36,7 @@
                 <div class="summary-total"><span>Total</span><strong id="total">R$ 0,00</strong></div>
                 <p class="currency-note">Valores em reais (BRL)</p>
                 <button id="finalizar" class="button button-primary" type="button" disabled>Finalizar pedido <svg class="icon"><use href="#arrow"/></svg></button>
-                <p class="demo-note">Ambiente de demonstração. O pagamento é simulado, sem cobrança real.</p>
+                <p class="demo-note">Ao finalizar, seus ingressos são emitidos imediatamente. Não é necessário realizar pagamento.</p>
                 <div class="summary-footer"><svg class="icon"><use href="#check"/></svg> Revise tudo antes de finalizar</div>
             </aside>
         </div>

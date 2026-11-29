@@ -1,4 +1,4 @@
-import { criarApiCompra } from "./compra-api.js";
+import { criarApiCompra } from "./compra-api.js?v=finalizacao-2";
 import { formatarInicioEvento } from "./datas-evento.js";
 
 const contexto = document.body.dataset.contextPath || "";

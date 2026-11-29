@@ -4,8 +4,8 @@
 
 O backend de compra usa Java 17, Jakarta Servlet 6, Tomcat 10.1 e PostgreSQL.
 Estão implementados carrinho com reservas persistentes, alteração e remoção de itens,
-expiração, finalização de pedido, pagamento simulado, emissão de ingressos e QR
-demonstrativo. Gson 2.13.2 serializa JSON e ZXing 3.5.3 gera o QR localmente.
+expiração e finalização de pedido com emissão imediata de ingressos, sem pagamento.
+Gson 2.13.2 serializa JSON.
 
 Cadastro, login e logout estão implementados em `/cadastro`, `/login` e `/logout`.
 O login e o cadastro com Google usam OpenID Connect Authorization Code em
@@ -108,11 +108,10 @@ A fábrica não cria banco, tabelas, usuários ou pool de conexões.
 | `ExecutarSistema` | Inicializa o build e o Tomcat via Maven/Cargo |
 | `AutenticacaoServlet` | Formulários de cadastro, login e logout com proteção CSRF |
 | `AutenticacaoService`, `SenhaHasher`, `UsuarioDAO` | Validação de dados, hash de senha e acesso a contas |
-| `CarrinhoServlet`, `PedidoServlet` | Rotas JSON e imagem PNG |
+| `CarrinhoServlet`, `PedidoServlet` | Rotas JSON do carrinho e dos pedidos |
 | `ApiServlet`, `SessaoHttp` | Autenticação por sessão, CSRF, leitura e erros HTTP |
 | `CarrinhoService` | Adição, consulta, quantidade e remoção |
-| `PedidoService` | Finalização, consulta, listagem e cancelamento |
-| `PagamentoService` | Aprovação/recusa simulada e emissão atômica |
+| `PedidoService` | Finalização com emissão atômica sem pagamento, consulta, listagem e cancelamento de pendências antigas |
 | `ExpiracaoService`, `ExpiracaoListener` | Expiração em lotes e agendamento |
 | `ContextoCompra`, `Transacoes` | Conexão única, ordem de bloqueios, commit/rollback |
 | `EstoqueDAO`, `ReservaDAO`, `PedidoDAO`, `PagamentoDAO`, `IngressoDAO` | SQL parametrizado na conexão do serviço |
@@ -153,7 +152,7 @@ do pedido ou expiração; novo login do mesmo usuário pode recuperá-las.
 `SessaoHttp.USUARIO_ID` (`usuarioId`) utilizado pelo login. O parâmetro opcional
 `mes=yyyy-MM` navega entre o mês atual e o mês do último evento futuro. A tela
 mensal é montada no servidor e mostra eventos de ingressos emitidos para o usuário,
-com pedidos pagos e eventos publicados ainda não encerrados. Datas são apresentadas
+com pedidos concluídos e eventos publicados ainda não encerrados. Datas são apresentadas
 no fuso `America/Sao_Paulo`. Os botões do calendário levam ao catálogo `/eventos`,
 e os links dos dias rolam até o cartão do evento na lista de próximos eventos.
 
@@ -201,9 +200,8 @@ await compra.adicionarAoCarrinho(tipoIngressoId, quantidade, chave);
 ```
 
 Também estão disponíveis `consultarCarrinho()`, `alterarQuantidade(reservaId, quantidade)`,
-`removerItem(reservaId)`, `finalizarPedido(totalEsperado, formaPagamento, chaveOpcional)`,
-`consultarPedido(pedidoId)`, `listarPedidos()`, `cancelarPedido(pedidoId)`,
-`simularPagamento(pedidoId, resultado)` e `qrCodeUrl(pedidoId)`.
+`removerItem(reservaId)`, `finalizarPedido(totalEsperado, chaveOpcional)`,
+`consultarPedido(pedidoId)`, `listarPedidos()` e `cancelarPedido(pedidoId)`.
 
 Os erros do módulo têm `message`, `codigo` e `status`. Exibir mensagens como texto
 (`textContent`), não como HTML. Em 401, direcionar para o login da equipe.
@@ -225,16 +223,18 @@ Adição e finalização também exigem `Idempotency-Key: <UUID>`.
 | POST | `/carrinho/itens` | `{"tipoIngressoId":12,"quantidade":2}` |
 | PUT | `/carrinho/itens/{reservaId}` | `{"quantidade":3}`; quantidade absoluta |
 | DELETE | `/carrinho/itens/{reservaId}` | Sem corpo; devolve carrinho |
-| POST | `/pedidos` | `{"totalEsperado":25.00,"formaPagamento":1}` |
+| POST | `/pedidos` | `{"totalEsperado":25.00}`; conclui o pedido e emite ingressos |
 | GET | `/pedidos` | Até 100 pedidos do usuário, mais recentes primeiro |
-| GET | `/pedidos/{pedidoId}` | Pedido, itens, pagamento e ingressos |
+| GET | `/pedidos/{pedidoId}` | Pedido concluído, itens e ingressos |
 | POST | `/pedidos/{pedidoId}/cancelamento` | Sem corpo; cancela pedido pendente |
-| POST | `/pedidos/{pedidoId}/pagamento-simulado` | `{"resultado":"APROVADO"}` ou `{"resultado":"RECUSADO"}` |
-| GET | `/pedidos/{pedidoId}/qrcode` | PNG demonstrativo para pedido pendente |
 
 Todas as operações JSON bem-sucedidas retornam 200. CSRF também é devolvido no
 cabeçalho `X-CSRF-Token`. Respostas não devem ser armazenadas em cache.
 Não há CORS para outro domínio.
+
+Na finalização, o campo legado `formaPagamento` é aceito e ignorado para
+compatibilidade com páginas antigas em cache. Clientes atuais enviam somente
+`totalEsperado`; a conclusão não cria pagamentos.
 
 Exemplo do retorno de adicionar:
 
@@ -273,7 +273,7 @@ Não enviar preços unitários, status ou dados de cartão nos pedidos.
   outro prazo positivo de até uma hora.
 - Quantidade: de 1 a 10 por reserva/tipo. Uma nova adição soma ao item existente,
   sem renovar seu prazo. Este é um limite da reserva, não um limite vitalício de compras.
-- Somente eventos PUBLICADOS e com início futuro permitem adicionar/finalizar/pagar.
+- Somente eventos PUBLICADOS e com início futuro permitem adicionar/finalizar.
 - O banco é a fonte de verdade; sessão e memória da Servlet não guardam estoque.
 - Saldo = capacidade − ingressos emitidos − reservas ATIVAS com prazo futuro.
 - Reservas concluídas não entram na soma; seus ingressos emitidos ocupam estoque.
@@ -289,7 +289,7 @@ Não enviar preços unitários, status ou dados de cartão nos pedidos.
 `operacao_idempotente` salva o hash normalizado e a resposta de sucesso na mesma
 transação da reserva/pedido. Repetir a chave com a mesma entrada devolve a resposta
 original; com outra entrada, retorna `CHAVE_REUTILIZADA` (409).
-A resposta repetida é histórica: para saber o estado atual após pagamento ou
+A resposta repetida é histórica: para saber o estado atual após alterações ou
 expiração, consultar novamente o carrinho/pedido.
 Não há limpeza automática dessas chaves nesta versão.
 
@@ -302,7 +302,7 @@ adquirir os bloqueios de compra.
 O agendador é encerrado no undeploy. Para desabilitá-lo em um teste de servidor,
 usar `-Dapp.expiracao.habilitada=false`.
 
-## 8. Finalização e apresentação acadêmica
+## 8. Finalização sem pagamento
 
 Finalizar revalida evento, estoque e total. `totalEsperado` confirma o valor visto
 na tela, sem substituir o total calculado no banco. Em `TOTAL_ALTERADO`, consultar
@@ -312,45 +312,35 @@ O pedido guarda preços em `item_pedido`; mudanças futuras no catálogo não al
 a compra. Todas as reservas do pedido recebem o primeiro prazo de expiração entre
 elas. Não há extensão automática de prazo no checkout.
 
-Itens vinculados saem do carrinho editável e permanecem reservados no pedido.
-Enquanto o pedido estiver pendente, não é possível adicionar o mesmo tipo novamente;
-cancelar o pedido libera os itens para uma nova tentativa.
-
-O pagamento é sempre SIMULADO, independentemente da forma escolhida
-(1 PIX, 2 crédito, 3 débito, 4 boleto). Não são solicitados dados bancários.
-Na tela de apresentação, mostrar “Pagamento simulado — sem cobrança real”.
+Finalizar cria os itens, emite os ingressos, conclui as reservas e marca o pedido
+como concluído (`status = 2`) na mesma transação. Não cria pagamentos nem exige
+aprovação posterior. Os ingressos aparecem imediatamente no calendário pessoal.
+Falhas na emissão revertem o pedido inteiro e preservam o carrinho para nova tentativa.
+Reservas concluídas deixam de reservar estoque; os ingressos emitidos passam a ocupá-lo.
 
 Exemplo de fluxo:
 
 ```javascript
 const carrinho = await compra.consultarCarrinho();
-const pedido = await compra.finalizarPedido(carrinho.total, 1);
-
-// Exibir a imagem acompanhada de “QR demonstrativo — sem valor financeiro”.
-imagemQr.src = compra.qrCodeUrl(pedido.pedidoId);
-
-// Botão explícito “Simular aprovação”:
-const pago = await compra.simularPagamento(pedido.pedidoId, "APROVADO");
-// pago.ingressos contém os ingressos emitidos.
+const chave = crypto.randomUUID();
+const pedido = await compra.finalizarPedido(carrinho.total, chave);
+// pedido.status === 2; pedido.ingressos já contém os ingressos emitidos.
+// Em resposta incerta, repetir com a mesma chave e o mesmo total.
 ```
 
-O QR contém somente `DEMONSTRACAO_SEM_VALOR_FINANCEIRO|PEDIDO=<id>`.
-Lê-lo não aprova o pedido; a confirmação é uma chamada separada da simulação.
-Apenas o dono autenticado pode consultar o QR ou simular o pagamento.
-
-A aprovação grava ingressos, pagamento aprovado, pedido pago e reservas concluídas
-na mesma transação. Repetições não emitem novamente. A recusa cancela o pedido e
-libera reservas. O cancelamento explícito cancela pagamentos pendentes. Expiração
-também cancela a tentativa pendente. Pagamentos após expiração são recusados.
-Cancelamento/estorno de pedidos já pagos não faz parte desta entrega acadêmica.
+Repetições idempotentes não emitem ingressos novamente. Pedidos concluídos não
+expiram nem podem ser cancelados por este fluxo. As rotas de pagamento simulado e
+QR de pagamento foram removidas. As tabelas e campos antigos de pagamento são
+preservados para compatibilidade com dados existentes; novos pedidos não os utilizam.
+O cancelamento de pendências antigas continua disponível ao dono do pedido.
 
 Estados mantêm os códigos do SQL:
 
 | Registro | Estados |
 | --- | --- |
-| Pedido | 1 pendente; 2 pago; 3 cancelado; 4 expirado |
+| Pedido | 1 pendente (legado); 2 concluído; 3 cancelado; 4 expirado |
 | Reserva | 1 ativa; 2 concluída; 3 expirada; 4 cancelada |
-| Pagamento | 1 pendente; 2 aprovado; 3 recusado; 4 cancelado; 5 estornado |
+| Pagamento (legado) | 1 pendente; 2 aprovado; 3 recusado; 4 cancelado; 5 estornado |
 
 ## 9. Testes
 
