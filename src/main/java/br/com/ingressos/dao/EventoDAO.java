@@ -18,30 +18,21 @@ public class EventoDAO {
     public List<Evento> listarDisponiveis(Connection connection) throws SQLException {
         Map<Long, EventoEmConstrucao> eventos = new LinkedHashMap<>();
         try (var statement = connection.prepareStatement("""
+                WITH catalogo AS MATERIALIZED (
                 SELECT e.id AS evento_id, e.nome, e.descricao, e.data_hora_inicio, e.data_hora_fim,
                        a.cidade, a.estado, t.id AS tipo_ingresso_id,
                        t.descricao AS tipo_ingresso_descricao, t.preco AS tipo_preco,
-                       t.quantidade_total
-                           - (SELECT COUNT(*) FROM ingresso i WHERE i.id_tipo_ingresso = t.id)
-                           - (SELECT COALESCE(SUM(r.quantidade), 0)
-                              FROM reserva r
-                              WHERE r.id_tipo_ingresso = t.id
-                                AND r.status = 1
-                                AND r.data_hora_expiracao > clock_timestamp()) AS disponiveis
+                       %s AS disponiveis
                 FROM evento e
                 JOIN tipo_ingresso t ON t.id_evento = e.id
                 LEFT JOIN endereco a ON a.id = e.id_endereco
                 WHERE e.status = 2
                   AND e.data_hora_inicio > clock_timestamp()
-                  AND t.quantidade_total
-                      - (SELECT COUNT(*) FROM ingresso i WHERE i.id_tipo_ingresso = t.id)
-                      - (SELECT COALESCE(SUM(r.quantidade), 0)
-                         FROM reserva r
-                         WHERE r.id_tipo_ingresso = t.id
-                           AND r.status = 1
-                           AND r.data_hora_expiracao > clock_timestamp()) > 0
-                ORDER BY e.data_hora_inicio, e.id, t.id
-                """); var result = statement.executeQuery()) {
+                )
+                SELECT * FROM catalogo WHERE disponiveis > 0
+                ORDER BY data_hora_inicio, evento_id, tipo_ingresso_id
+                """.formatted(EstoqueDAO.sqlDisponivel("t.quantidade_total", "t.id")));
+             var result = statement.executeQuery()) {
             while (result.next()) {
                 long eventoId = result.getLong("evento_id");
                 EventoEmConstrucao evento = eventos.get(eventoId);

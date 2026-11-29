@@ -55,13 +55,19 @@ public class EstoqueDAO {
 
     public long disponivel(Connection connection, Tipo tipo) throws SQLException {
         // Comandos separados do bloqueio enxergam o commit de quem estava na frente.
-        return Sql.numero(connection, """
-                SELECT ?::bigint
-                  - (SELECT COUNT(*) FROM ingresso WHERE id_tipo_ingresso = ?)
+        return Sql.numero(connection, "SELECT " + sqlDisponivel("?", "?"),
+                tipo.capacidade(), tipo.id(), tipo.id());
+    }
+
+    /** Fragmento interno: os argumentos são expressões SQL constantes, nunca dados do usuário. */
+    static String sqlDisponivel(String capacidade, String tipoId) {
+        return """
+                (%s::bigint
+                  - (SELECT COUNT(*) FROM ingresso WHERE id_tipo_ingresso = %s)
                   - (SELECT COALESCE(SUM(quantidade), 0) FROM reserva
-                     WHERE id_tipo_ingresso = ? AND status = 1
-                       AND data_hora_expiracao > clock_timestamp())
-                """, tipo.capacidade(), tipo.id(), tipo.id());
+                     WHERE id_tipo_ingresso = %s AND status = 1
+                       AND data_hora_expiracao > clock_timestamp()))
+                """.formatted(capacidade, tipoId, tipoId);
     }
 
     public Instant agora(Connection connection) throws SQLException {
