@@ -5,22 +5,36 @@ Tomcat 10.1, JSP e PostgreSQL.
 
 O sistema reúne cadastro e login local, autenticação com Google, catálogo de eventos,
 calendário pessoal e carrinho com reservas temporárias.
+O catálogo público lista os eventos publicados com ingressos disponíveis e permite
+adicioná-los ao carrinho, que continua usando as APIs de compra existentes.
 
 ## Como executar no IntelliJ
 
 1. Abra a pasta do projeto pelo `pom.xml` e aguarde o IntelliJ importar o Maven.
-2. Use o JDK 17. O projeto compila com Java 17, conforme `maven.compiler.release`.
+2. Configure o JDK 17. O projeto compila com Java 17, conforme `maven.compiler.release`.
 3. Configure o PostgreSQL e preencha o arquivo `.env` na raiz. Ele não deve ser
    enviado ao Git.
 4. Se o banco ainda não existe, crie `sistema_ingressos` e execute `banco.sql` nele.
    Para um banco existente, aplique as migrações pendentes de `database/migrations`.
-5. No IntelliJ, execute a configuração Tomcat **Sistema de Ingressos**. O artefato
-   `sistema-ingressos:war exploded` é publicado com o contexto `/sistema-ingressos`.
+5. Para iniciar o Tomcat instalado em `C:\Apps\apache-tomcat-10.1.61`, execute a
+   classe `br.com.ingressos.IniciarTomcat` no IntelliJ. Para outra instalação,
+   configure a opção de VM `-Dtomcat.home=C:\caminho\do\tomcat`. O Tomcat precisa
+   ter o WAR publicado em `webapps` e o caminho de `APP_ENV_FILE` configurado no
+   ambiente ou em `bin\setenv.bat`.
 
 O IntelliJ abre `/sistema-ingressos/login`. A raiz `/sistema-ingressos/` redireciona
 para o catálogo de eventos. Depois de autenticar, a confirmação aparece por três
 segundos e o navegador segue para `/eventos`. O cabeçalho compartilhado conecta as
 páginas de Eventos, Calendário e Meu carrinho.
+   Essa classe apenas inicia o Tomcat: ela não gera nem atualiza o WAR. Para aplicar
+   alterações, gere-o com `mvn package` e atualize o arquivo em `webapps`. O Tomcat
+   abre em um processo separado; para encerrá-lo, execute `bin\shutdown.bat`.
+
+A aplicação fica disponível em `http://localhost:8080/sistema-ingressos`. Acesse
+`/` ou `/eventos` para explorar o catálogo, `/login` para autenticar e
+`/meu-carrinho` para abrir o carrinho. Os eventos e tipos de ingresso exibidos vêm
+do PostgreSQL; publique eventos futuros e cadastre seus tipos no banco para que
+apareçam no catálogo.
 
 ## Configuração local
 
@@ -83,6 +97,11 @@ Isso evita associar identidades sem uma etapa explícita de vinculação.
 
 | Arquivo | Responsabilidade |
 | --- | --- |
+| `src/main/java/br/com/ingressos/IniciarTomcat.java` | Ponto de entrada Java que inicia o Tomcat instalado |
+| `src/main/java/br/com/ingressos/controller/EventoServlet.java` | Página `/eventos` e API pública do catálogo |
+| `src/main/java/br/com/ingressos/dao/EventoDAO.java` | Consulta eventos publicados com estoque disponível |
+| `src/main/webapp/WEB-INF/views/eventos.jsp` | Tela de catálogo e detalhes dos eventos |
+| `src/main/webapp/assets/js/eventos.js` | Catálogo, seleção de ingressos e integração com o carrinho |
 | `src/main/java/br/com/ingressos/controller/AutenticacaoServlet.java` | Rotas, formulários, CSRF, mensagens e fluxo local |
 | `src/main/java/br/com/ingressos/controller/EventoServlet.java` | Página do catálogo e API JSON de eventos |
 | `src/main/java/br/com/ingressos/dao/EventoDAO.java` | Consulta de eventos e ingressos disponíveis |

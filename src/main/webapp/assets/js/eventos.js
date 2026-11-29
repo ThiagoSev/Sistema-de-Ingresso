@@ -226,5 +226,8 @@ async function carregarEventos() {
 }
 
 $("backButton").addEventListener("click", mostrarEventos);
+$("cartButton").addEventListener("click", () => {
+    window.location.assign(`${contexto}/meu-carrinho`);
+});
 $("retryEvents").addEventListener("click", carregarEventos);
 carregarEventos();
