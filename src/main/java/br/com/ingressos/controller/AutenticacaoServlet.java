@@ -68,7 +68,7 @@ public class AutenticacaoServlet extends HttpServlet {
         } catch (SQLException | IllegalStateException exception) {
             getServletContext().log("Falha no serviço de autenticação.", exception);
             mostrar(request, response, paginaAtual(request),
-                    "Não foi possível concluir a operação agora. Tente novamente.", 503);
+                    "Não foi possível concluir a operação agora. Tente novamente. " + exception, 503);
         }
     }
 

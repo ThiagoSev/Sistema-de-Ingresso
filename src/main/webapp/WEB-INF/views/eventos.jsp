@@ -18,21 +18,9 @@
 </head>
 <body data-context-path="${pageContext.request.contextPath}">
 
-<header class="topbar">
-    <div class="topbar-inner">
-        <a class="brand" href="${pageContext.request.contextPath}/" id="brandHome" aria-label="Página inicial">
-            <span class="brand-mark">▧</span>
-            <span>ingressos<span class="brand-dot">.</span></span>
-        </a>
-
-        <span class="tagline">Seu próximo momento começa aqui</span>
-
-        <button class="cart-button" type="button" id="cartButton">
-            <span class="ticket-icon">▤</span>
-            Meu carrinho
-        </button>
-    </div>
-</header>
+<jsp:include page="/WEB-INF/views/components/header.jsp">
+    <jsp:param name="ativo" value="eventos" />
+</jsp:include>
 
 <main class="page-shell">
 
