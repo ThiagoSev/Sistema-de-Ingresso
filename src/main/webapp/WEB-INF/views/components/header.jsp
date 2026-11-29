@@ -1,7 +1,14 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="br.com.ingressos.controller.SessaoHttp" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%
+    if (SessaoHttp.usuarioOpcional(request) > 0) {
+        pageContext.setAttribute("logoutCsrfToken", SessaoHttp.token(request));
+        response.setHeader("Cache-Control", "no-store");
+    }
+%>
 <%--
-  Barra superior compartilhada (logo, slogan e botões Eventos, Calendário e Meu carrinho).
+  Barra superior compartilhada (logo, navegação e saída da conta autenticada).
 
   Uso, no início do <body> de cada página:
     <jsp:include page="/WEB-INF/views/components/header.jsp">
@@ -20,7 +27,7 @@
 <c:set var="rotaCalendario" value="${raiz}/calendario" />
 <c:set var="rotaCarrinho" value="${raiz}/meu-carrinho" />
 
-<link rel="stylesheet" href="${raiz}/assets/css/header.css">
+<link rel="stylesheet" href="${raiz}/assets/css/header.css?v=2">
 
 <header class="topo">
     <div class="topo__conteudo">
@@ -53,6 +60,15 @@
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
                 <span class="topo__botao-texto">Meu carrinho</span>
             </a>
+            <c:if test="${not empty logoutCsrfToken}">
+                <form class="topo__logout" method="post" action="${raiz}/logout">
+                    <input type="hidden" name="csrfToken" value="${logoutCsrfToken}">
+                    <button class="topo__botao" type="submit" title="Sair da conta">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5H5v14h4"/><path d="m16 8 4 4-4 4M10 12h10"/></svg>
+                        <span class="topo__botao-texto">Sair</span>
+                    </button>
+                </form>
+            </c:if>
         </nav>
     </div>
 </header>

@@ -39,7 +39,8 @@
     padding: 0.75rem 0;
 }
 
-.topo a:focus-visible {
+.topo a:focus-visible,
+.topo button:focus-visible {
     outline: 3px solid var(--topo-azul);
     outline-offset: 3px;
 }
@@ -107,19 +108,34 @@
 }
 
 .topo__botao {
+    appearance: none;
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
     min-height: 2.5rem;
     padding: 0.5rem 1rem;
+    border: 0;
+    box-shadow: none;
     border-radius: 999px;
     background: var(--topo-azul-suave);
     color: var(--topo-azul-escuro);
+    font-family: inherit;
     font-size: 0.8125rem;
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
+    line-height: inherit;
+    cursor: pointer;
+}
+
+.topo__botao:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.topo__logout {
+    display: flex;
+    margin: 0;
 }
 
 .topo__botao:hover {
@@ -145,6 +161,7 @@
 @media (max-width: 34rem) {
     .topo__conteudo {
         gap: 0.5rem;
+        flex-wrap: wrap;
     }
 
     .topo__logo-texto {
