@@ -20,13 +20,16 @@ public final class Transacoes {
         try (Connection connection = conexoes.abrir()) {
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
+
             try {
                 try (var statement = connection.createStatement()) {
                     statement.execute("SET LOCAL lock_timeout = '5s'");
                     statement.execute("SET LOCAL statement_timeout = '15s'");
                 }
+
                 T resultado = trabalho.executar(connection);
                 connection.commit();
+
                 return resultado;
             } catch (SQLException | RuntimeException exception) {
                 try {
@@ -34,6 +37,7 @@ public final class Transacoes {
                 } catch (SQLException rollback) {
                     exception.addSuppressed(rollback);
                 }
+
                 throw exception;
             }
         }

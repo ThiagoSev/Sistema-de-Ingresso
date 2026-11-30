@@ -19,21 +19,35 @@ public class EstoqueDAO {
     /** Ordem global: usuário, eventos em ordem de ID, tipos em ordem de ID. */
     public Map<Long, Tipo> bloquear(Connection connection, Collection<Long> tipos) throws SQLException {
         List<Long> ids = tipos.stream().distinct().sorted().toList();
-        if (ids.isEmpty()) return Map.of();
+
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+
         List<Long> eventos = new ArrayList<>();
+
         try (var statement = Sql.preparar(connection,
                 "SELECT DISTINCT id_evento FROM tipo_ingresso WHERE id IN (" + Sql.marcadores(ids.size())
-                        + ") ORDER BY id_evento", ids.toArray()); var result = statement.executeQuery()) {
-            while (result.next()) eventos.add(result.getLong(1));
+                        + ") ORDER BY id_evento", ids.toArray());
+             var result = statement.executeQuery()) {
+            while (result.next()) {
+                eventos.add(result.getLong(1));
+            }
         }
+
         if (!eventos.isEmpty()) {
             try (var statement = Sql.preparar(connection,
                     "SELECT id FROM evento WHERE id IN (" + Sql.marcadores(eventos.size())
-                            + ") ORDER BY id FOR UPDATE", eventos.toArray()); var result = statement.executeQuery()) {
-                while (result.next()) { /* Adquirir todos os bloqueios antes de consultar saldo. */ }
+                            + ") ORDER BY id FOR UPDATE", eventos.toArray());
+                 var result = statement.executeQuery()) {
+                while (result.next()) {
+                    /* Adquirir todos os bloqueios antes de consultar saldo. */
+                }
             }
         }
+
         Map<Long, Tipo> encontrados = new LinkedHashMap<>();
+
         try (var statement = Sql.preparar(connection, """
                 SELECT t.id, t.id_evento, t.preco, t.quantidade_total, e.status, e.data_hora_inicio
                 FROM tipo_ingresso t JOIN evento e ON e.id = t.id_evento
@@ -43,13 +57,16 @@ public class EstoqueDAO {
             while (result.next()) {
                 Tipo tipo = new Tipo(result.getLong(1), result.getLong(2), result.getBigDecimal(3),
                         result.getInt(4), result.getInt(5), result.getTimestamp(6).toInstant());
+
                 // Mudança concorrente da associação do tipo ao evento exige uma nova tentativa.
                 if (!eventos.contains(tipo.eventoId())) {
                     throw RegraNegocioException.conflito("EVENTO_ALTERADO", "O evento foi alterado. Tente novamente.");
                 }
+
                 encontrados.put(tipo.id(), tipo);
             }
         }
+
         return encontrados;
     }
 
@@ -74,6 +91,7 @@ public class EstoqueDAO {
         try (var statement = connection.createStatement();
              var result = statement.executeQuery("SELECT clock_timestamp()")) {
             result.next();
+
             return result.getTimestamp(1).toInstant();
         }
     }

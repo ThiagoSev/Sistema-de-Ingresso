@@ -23,6 +23,7 @@ public class IngressoDAO {
                     statement.addBatch();
                 }
             }
+
             statement.executeBatch();
         }
     }

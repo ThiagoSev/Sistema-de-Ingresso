@@ -42,11 +42,15 @@ public class ReservaDAO {
 
     public List<Long> tiposAtivos(Connection connection, long usuarioId) throws SQLException {
         List<Long> ids = new ArrayList<>();
+
         try (var statement = Sql.preparar(connection,
                 "SELECT DISTINCT id_tipo_ingresso FROM reserva WHERE id_usuario = ? AND status = 1", usuarioId);
              var result = statement.executeQuery()) {
-            while (result.next()) ids.add(result.getLong(1));
+            while (result.next()) {
+                ids.add(result.getLong(1));
+            }
         }
+
         return ids;
     }
 
@@ -83,12 +87,21 @@ public class ReservaDAO {
     }
 
     private Reserva lerReserva(ResultSet result) throws SQLException {
-        return result.next() ? new Reserva(result.getLong(1), result.getLong(2),
-                result.getInt(3), result.getBoolean(4), result.getInt(5), result.getTimestamp(6).toInstant()) : null;
+        return result.next()
+                ? new Reserva(
+                        result.getLong(1),
+                        result.getLong(2),
+                        result.getInt(3),
+                        result.getBoolean(4),
+                        result.getInt(5),
+                        result.getTimestamp(6).toInstant()
+                )
+                : null;
     }
 
     public Carrinho consultar(Connection connection, long usuarioId) throws SQLException {
         List<ItemCarrinho> itens = new ArrayList<>();
+
         try (var statement = Sql.preparar(connection, """
                 SELECT r.id, t.id, e.id, e.nome, t.descricao, r.quantidade, t.preco, r.data_hora_expiracao
                 FROM reserva r JOIN tipo_ingresso t ON t.id = r.id_tipo_ingresso
@@ -96,11 +109,22 @@ public class ReservaDAO {
                 WHERE r.id_usuario = ? AND r.status = 1 AND r.data_hora_expiracao > clock_timestamp()
                     AND NOT EXISTS (SELECT 1 FROM item_pedido i WHERE i.id_reserva = r.id)
                 ORDER BY r.id
-                """, usuarioId); var result = statement.executeQuery()) {
-            while (result.next()) itens.add(new ItemCarrinho(result.getLong(1), result.getLong(2),
-                    result.getLong(3), result.getString(4), result.getString(5), result.getInt(6),
-                    result.getBigDecimal(7), result.getTimestamp(8).toInstant()));
+                """, usuarioId);
+             var result = statement.executeQuery()) {
+            while (result.next()) {
+                itens.add(new ItemCarrinho(
+                        result.getLong(1),
+                        result.getLong(2),
+                        result.getLong(3),
+                        result.getString(4),
+                        result.getString(5),
+                        result.getInt(6),
+                        result.getBigDecimal(7),
+                        result.getTimestamp(8).toInstant()
+                ));
+            }
         }
+
         return new Carrinho(itens);
     }
 }
